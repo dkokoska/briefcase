@@ -207,9 +207,11 @@ export function BriefcaseStandaloneApp() {
           onClick={() => handleNavigateHash("#/sitroom/map")}
           className="flex items-center gap-2.5 min-w-0 text-left"
         >
-          <span className="w-7 h-7 rounded-lg bg-rose-500/20 border border-rose-400/40 flex items-center justify-center text-rose-300 shrink-0">
-            <Globe2 className="w-4 h-4" />
-          </span>
+          <img
+            src="./briefcase-favicon.svg?v=1"
+            alt="Briefcase"
+            className="w-7 h-7 rounded-lg shrink-0 shadow-sm shadow-rose-950/50"
+          />
           {!compact && (
             <div className="min-w-0">
               <div className="text-sm font-extrabold tracking-tight text-slate-100 leading-none flex items-center gap-1.5">
