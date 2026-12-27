@@ -212,3 +212,52 @@ print("AUTH_OK")
     assert proc.returncode == 0, f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
     assert "AUTH_OK" in proc.stdout
 
+
+def test_briefcase_metis_seeds_briefing_and_pulse_scoped_in_subprocess(tmp_path: Path):
+    """Ensure Briefcase standalone Metis seeds, briefings & pulse never leak Alpha/Sidequest/Chef."""
+    backend_dir = Path(__file__).resolve().parent.parent
+    db_file = tmp_path / "briefcase_metis_test.db"
+    env = dict(os.environ)
+    env.pop("ALPHA_STANDALONE", None)
+    env["BRIEFCASE_STANDALONE"] = "1"
+    env["CREDENZA_APP_SCOPE"] = "briefcase"
+    env["CREDENZA_TESTING"] = "1"
+    env["BRIEFCASE_DB_PATH"] = str(db_file)
+
+    script = """
+from app import briefcase_main  # configures BRIEFCASE_DB_PATH
+from app.core import database, metis_agent, metis_db
+
+database.init_db()
+conn = database.get_connection()
+try:
+    cats = {r["category"] for r in conn.execute("SELECT category FROM metis_memories").fetchall()}
+    assert cats == {"analysis_rule", "watch_focus"}, cats
+    scopes = {r["app_scope"] for r in conn.execute("SELECT app_scope FROM metis_phrases").fetchall()}
+    assert "alpha" not in scopes and "chef" not in scopes, scopes
+    assert "briefcase" in scopes, scopes
+
+    brief = metis_agent.compose_executive_briefing(conn, brief_type="morning")
+    assert brief["title"].startswith("Briefcase Morning Brief"), brief
+    assert "Portfolio:" not in brief["body"] and "Tape:" not in brief["body"], brief
+
+    pulse = metis_agent.run_metis_proactive_pulse(conn, force_brief=True, brief_type="morning")
+    bad_cats = {"prebuy", "holding_guard", "tactical_market", "bargain_radar", "sports_live", "chef_prep"}
+    for n in pulse.get("nudges", []):
+        assert n["category"] not in bad_cats, n
+        assert n["action_hash"].startswith("#/sitroom/"), n
+finally:
+    conn.close()
+print("METIS_BRIEFCASE_OK")
+"""
+    proc = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=str(backend_dir),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert proc.returncode == 0, f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
+    assert "METIS_BRIEFCASE_OK" in proc.stdout
+
