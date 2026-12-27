@@ -711,6 +711,21 @@ export function handleSitroomDemoRequest(req: DemoParsedRequest): unknown | unde
     return buildTheaterCrossCheck(st, th);
   }
 
+  if (path === "/api/sitroom/rss-feeds/opml" && method === "GET") {
+    const feeds = getRssFeeds(st);
+    const items = feeds
+      .map(
+        (f) =>
+          `      <outline type="rss" text="${f.name.replace(/"/g, "&quot;")}" xmlUrl="${f.url.replace(/"/g, "&quot;")}" />`
+      )
+      .join("\n");
+    return {
+      xml: `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0">\n  <head><title>Briefcase OSINT RSS Feeds (Demo)</title></head>\n  <body>\n    <outline text="global">\n${items}\n    </outline>\n  </body>\n</opml>\n`,
+    };
+  }
+  if (path === "/api/sitroom/rss-feeds/import-opml" && method === "POST") {
+    return { added: 1, skipped: 0, rejected: 0, errors: [] };
+  }
   if (path === "/api/sitroom/rss-feeds") {
     const feeds = getRssFeeds(st);
     if (method === "POST") {

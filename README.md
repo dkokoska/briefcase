@@ -30,13 +30,13 @@
 | --- | --- |
 | **Command Map &amp; Timeline Scrubber** | Interactive Leaflet dark tactical map with conflict incidents, strategic chokepoints &amp; corridors, ADS-B military air tracks, GPS jamming zones, seismic/wildfire hazards, and a time-window scrubber |
 | **Situation Desk &amp; Convergence Radar** | Daily global posture briefs with intraday delta check-ins, z-score multi-stream convergence alerts across RSS, telemetry, and military air activity, plus keyword escalation watch rules |
-| **Investigation Dossiers** | Persistent case files where you pin articles, telemetry anomalies, and analyst notes — then synthesize executive assessments, corroboration gaps, timelines, and next questions on demand |
-| **Active Theaters &amp; Prediction Odds** | Theater-level SitReps, 7D event volume timelines, category breakdowns, **Polymarket** &amp; **Kalshi** odds, and custom watch theaters with GDELT query tuning |
+| **Investigation Dossiers** | Persistent case files where you pin articles, telemetry anomalies, and analyst notes — synthesize briefs on demand and export as **Markdown (`.md`)** or **Print / Save PDF** |
+| **Active Theaters &amp; Prediction Odds** | Theater-level SitReps with **`.md` / PDF export**, 7D event volume timelines, category breakdowns, **Polymarket** &amp; **Kalshi** odds, and custom watch theaters with GDELT query tuning |
 | **Homeland Watch &amp; Local Safety** | Ground-Truth vs. Social Chatter corroboration, FEMA disaster declarations, DHS NTAS bulletins, CISA ICS advisories, Federal Directives dossier analysis, and ZIP/state-scoped NWS active alerts |
-| **OSINT Wire &amp; Video Briefings** | Curated RSS feeds with local fallback support, corroborated event cluster briefs, and YouTube Atom video feeds with on-demand AI executive summaries |
+| **OSINT Wire &amp; Video Briefings** | Curated RSS feeds with **OPML import/export** and local fallback support, corroborated event cluster briefs, and YouTube Atom video feeds with on-demand AI executive summaries |
 | **Threat Cross-Check Calibration** | Four-pillar calibration comparing OSINT media intensity, prediction market odds, macro proxy spreads, and hard physical telemetry (State Dept, ReliefWeb, GDACS, CISA KEV, IODA) |
 | **Whisper Agent &amp; Scoped Metis** | Tool-grounded OSINT analyst plus scoped **Metis** assistant (memory, reminders/tasks, web search &amp; scrape, optional Gmail/Telegram comms) |
-| **Dark-Native Terminal UX** | Multiple dark themes, surface zoom scaling, mobile-ready PWA layout with bottom navigation, and zero cloud requirements out of the box |
+| **Dark-Native Terminal UX** | **15 dark themes**, surface zoom scaling, **`/` or `Ctrl+J`** Quick Jump, `g m/d/c/t/h/n/v/w/s` chords, **`?`** Shortcuts sheet, installable PWA with service worker, and optional **`BRIEFCASE_ACCESS_TOKEN`** gate |
 
 ---
 
@@ -95,6 +95,11 @@ Auto-creates `backend/.venv`, installs dependencies, builds the frontend if need
 
 ### 4. Windows / Manual
 ```powershell
+.\start-briefcase.ps1
+# or manage lifecycle: .\manage.ps1 start|stop|restart|rebuild|status|logs|dev
+```
+Or run manually:
+```powershell
 cd backend
 python -m venv .venv
 .\.venv\Scripts\activate
@@ -143,6 +148,7 @@ npm run dev
 All data stays strictly on your machine:
 - **`briefcase.db`** — System Settings (AI model preferences, dark theme, optional API keys, scheduler intervals), custom theaters, RSS feeds, watch rules, investigation dossiers, cached briefs, and Metis state.
 - **`BRIEFCASE_DATA_DIR`** — optional env var to store `briefcase.db` in a dedicated directory (used by Docker at `/data`).
+- **`BRIEFCASE_ACCESS_TOKEN`** — optional env var to lock `/api/*` behind a Bearer token / HTTP-only session cookie prompt when hosting on a VPS or reverse proxy.
 
 Copy `.env.example` to `.env` if you prefer setting optional keys via environment variables instead of the **System Settings** UI. Every API key is optional — Briefcase works out of the box with zero cloud keys.
 

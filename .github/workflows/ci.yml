@@ -24,7 +24,7 @@ jobs:
           BRIEFCASE_STANDALONE: "1"
           CREDENZA_APP_SCOPE: briefcase
           CREDENZA_TESTING: "1"
-        run: pytest tests/test_briefcase_standalone.py -v
+        run: pytest -v
 
   frontend:
     name: Frontend Build & Demo

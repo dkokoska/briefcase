@@ -271,7 +271,13 @@ export const TheatersPage: React.FC<Props> = ({
           </div>
         }
         tabs={[
-          { id: "sitrep", label: "SitRep & Exposure" },
+          {
+            id: "sitrep",
+            label:
+              import.meta.env.VITE_BRIEFCASE_STANDALONE === "true"
+                ? "SitRep & Sites"
+                : "SitRep & Exposure",
+          },
           { id: "timeline", label: "Timeline & Typology" },
           { id: "odds", label: "Odds & Cross-Check" },
           {
@@ -312,6 +318,7 @@ export const TheatersPage: React.FC<Props> = ({
           <>
             <SitRepCard
               theaterName={summary?.name ?? theater}
+              theaterSummary={summary}
               sitrep={sitrep}
               hasGeminiKey={Boolean(detail?.has_gemini_key)}
               loading={genLoading}
@@ -320,7 +327,9 @@ export const TheatersPage: React.FC<Props> = ({
               onGenerate={handleGenerateSitRep}
             />
 
-            {!detail?.alpha_locked && exposedHoldings.length > 0 && (
+            {import.meta.env.VITE_BRIEFCASE_STANDALONE !== "true" &&
+              !detail?.alpha_locked &&
+              exposedHoldings.length > 0 && (
               <div className="bg-[#0d1424] border border-emerald-500/25 rounded-xl p-4 space-y-2.5">
                 <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-300">
                   <Briefcase className="w-4 h-4" />

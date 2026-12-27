@@ -157,3 +157,58 @@ def test_sync_briefcase_public_export_passes_hygiene_and_compiles(tmp_path: Path
     assert not (out_dir / "backend" / "app" / "apps" / "stocks").exists()
     assert not (out_dir / "backend" / "app" / "apps" / "chef").exists()
 
+
+def test_briefcase_access_token_gate_in_subprocess(tmp_path: Path):
+    """Verify optional BRIEFCASE_ACCESS_TOKEN protects /api/* via Bearer or cookie."""
+    backend_dir = Path(__file__).resolve().parent.parent
+    db_file = tmp_path / "briefcase_auth_test.db"
+    env = dict(os.environ)
+    env.pop("ALPHA_STANDALONE", None)
+    env["BRIEFCASE_STANDALONE"] = "1"
+    env["CREDENZA_APP_SCOPE"] = "briefcase"
+    env["CREDENZA_TESTING"] = "1"
+    env["BRIEFCASE_DB_PATH"] = str(db_file)
+    env["BRIEFCASE_ACCESS_TOKEN"] = "s3cret-briefcase-tok"
+
+    script = """
+from fastapi.testclient import TestClient
+from app.briefcase_main import app
+from app.core import database
+
+database.init_db()
+client = TestClient(app)
+
+# Exempt health & access-status endpoints
+assert client.get("/api/health").status_code == 200
+st = client.get("/api/system/access-status")
+assert st.status_code == 200
+assert st.json() == {"protected": True, "unlocked": False}
+
+# Protected route blocked without token
+assert client.get("/api/sitroom/theaters").status_code == 401
+
+# Wrong token rejected
+assert client.post("/api/system/access-unlock", json={"token": "nope"}).status_code == 401
+
+# Valid Bearer token allowed
+r_bearer = client.get("/api/sitroom/theaters", headers={"Authorization": "Bearer s3cret-briefcase-tok"})
+assert r_bearer.status_code == 200, r_bearer.text
+
+# Cookie unlock flow
+r_unlock = client.post("/api/system/access-unlock", json={"token": "s3cret-briefcase-tok"})
+assert r_unlock.status_code == 200, r_unlock.text
+assert client.get("/api/system/access-status").json() == {"protected": True, "unlocked": True}
+assert client.get("/api/sitroom/theaters").status_code == 200
+print("AUTH_OK")
+"""
+    proc = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=str(backend_dir),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert proc.returncode == 0, f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
+    assert "AUTH_OK" in proc.stdout
+
