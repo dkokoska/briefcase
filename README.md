@@ -73,8 +73,8 @@
 
 ## Quick Start
 
-### 1. Try the Live Browser Demo (Zero Install)
-Open **[https://dkokoska.github.io/briefcase/](https://dkokoska.github.io/briefcase/)** — runs entirely in your browser with synthetic data stored in `localStorage`.
+### 1. Try the Live Site & Browser Demo (Zero Install)
+Open **[https://intelbriefs.com](https://intelbriefs.com)** (live public OSINT snapshot + browser terminal at `/demo/`) or the GitHub Pages mirror **[https://dkokoska.github.io/briefcase/](https://dkokoska.github.io/briefcase/)** — runs entirely in your browser with state stored in `localStorage`.
 
 ### 2. Docker (One Command)
 ```bash

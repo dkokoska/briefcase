@@ -1,7 +1,7 @@
 {
   "name": "briefcase-standalone-frontend",
   "private": true,
-  "version": "1.1.1",
+  "version": "1.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite --config vite.briefcase.config.ts",
@@ -10,6 +10,7 @@
     "build:briefcase": "tsc && vite build --config vite.briefcase.config.ts",
     "build:demo": "tsc && vite build --config vite.briefcase.demo.config.ts",
     "build:briefcase:demo": "tsc && vite build --config vite.briefcase.demo.config.ts",
+    "build:site": "node scripts/build-briefcase-site.mjs",
     "preview": "vite preview --config vite.briefcase.config.ts --outDir dist-briefcase"
   },
   "dependencies": {

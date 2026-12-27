@@ -43,6 +43,7 @@ import {
   saveSlice,
   todayIsoDate,
 } from "../demoStore";
+import { getPublicBriefcaseSnapshot } from "../publicSnapshot";
 
 interface SitRoomDemoState {
   theaters: TheaterSummary[];
@@ -353,7 +354,22 @@ export function handleSitroomDemoRequest(req: DemoParsedRequest): unknown | unde
   if (!path.startsWith("/api/sitroom/")) return undefined;
 
   const st = getSitState();
-  const articles = sampleArticles(st);
+  const snap = getPublicBriefcaseSnapshot();
+  const customTheaters = st.theaters.filter((t) => t.is_custom);
+  const activeTheaters: TheaterSummary[] =
+    snap && snap.theaters.length > 0 ? [...snap.theaters, ...customTheaters] : st.theaters;
+  const activeSites: StrategicSite[] =
+    snap && snap.sites.length > 0 ? snap.sites : st.sites;
+  const activeGlobalBrief: GlobalBriefResponse =
+    snap && snap.global_brief
+      ? {
+          ...snap.global_brief,
+          updates: st.global_brief.updates || snap.global_brief.updates || [],
+        }
+      : st.global_brief;
+  const activeUpdatedAt = snap?.generated_at || nowIso();
+
+  const articles = snap && snap.articles.length > 0 ? snap.articles : sampleArticles(st);
   const events = articles.map((a) => ({
     id: a.id,
     title: a.title,
@@ -366,7 +382,7 @@ export function handleSitroomDemoRequest(req: DemoParsedRequest): unknown | unde
     lng: a.lng || 35,
     location_name: a.location_name || "Global",
     source: a.publisher,
-    source_type: "rss",
+    source_type: snap ? "public_snapshot" : "rss",
     url: a.link,
     published_at: a.published_at,
     mention_count: 3,
@@ -375,7 +391,7 @@ export function handleSitroomDemoRequest(req: DemoParsedRequest): unknown | unde
 
   if (path === "/api/sitroom/map") {
     const th = query.get("theater") || "all";
-    const foundTh = st.theaters.find((t) => t.id === th);
+    const foundTh = activeTheaters.find((t) => t.id === th);
     const showAll = th === "all" || th === "global" || !foundTh;
     return {
       theater: th,
@@ -384,22 +400,22 @@ export function handleSitroomDemoRequest(req: DemoParsedRequest): unknown | unde
       center_lng: foundTh?.center_lng ?? 22,
       zoom: foundTh?.zoom ?? 2,
       events: showAll ? events : events.filter((e) => e.theater === th),
-      sites: showAll ? st.sites : st.sites.filter((s) => s.theater === th),
+      sites: showAll ? activeSites : activeSites.filter((s) => s.theater === th),
       overlays: [
-        { id: "ov-1", name: "Suez–Red Sea Sea Lane", theater: "redsea", overlay_type: "corridor", color: "#f59e0b", summary: "Primary Europe–Asia shipping artery", points: [[30.0, 32.5], [22.0, 38.0], [12.6, 43.3], [12.0, 48.0]] },
-        { id: "ov-2", name: "Luzon–Taiwan Semiconductor Transit", theater: "indopacific", overlay_type: "corridor", color: "#38bdf8", summary: "Leading-edge wafer logistics & subsea fiber corridor", points: [[18.2, 120.6], [21.0, 120.8], [23.8, 120.5], [24.8, 120.97], [26.0, 122.4]] },
+        { id: "ov-1", name: "Suez–Red Sea Sea Lane", theater: snap ? "iran_me" : "redsea", overlay_type: "corridor", color: "#f59e0b", summary: "Primary Europe–Asia shipping artery", points: [[30.0, 32.5], [22.0, 38.0], [12.6, 43.3], [12.0, 48.0]] },
+        { id: "ov-2", name: "Luzon–Taiwan Semiconductor Transit", theater: snap ? "indo_pacific" : "indopacific", overlay_type: "corridor", color: "#38bdf8", summary: "Leading-edge wafer logistics & subsea fiber corridor", points: [[18.2, 120.6], [21.0, 120.8], [23.8, 120.5], [24.8, 120.97], [26.0, 122.4]] },
       ],
-      theaters: st.theaters,
-      gdelt_count: 142,
+      theaters: activeTheaters,
+      gdelt_count: snap ? snap.articles.length : 142,
       osint_count: events.length,
       degraded_sources: [],
-      updated_at: nowIso(),
+      updated_at: activeUpdatedAt,
     } as MapResponse;
   }
 
   if (path === "/api/sitroom/flashpoints") {
     return {
-      alerts: st.theaters.slice(0, 3).map((t) => ({
+      alerts: activeTheaters.slice(0, 3).map((t) => ({
         theater: t.id,
         name: t.name,
         short_name: t.short_name,
@@ -412,14 +428,14 @@ export function handleSitroomDemoRequest(req: DemoParsedRequest): unknown | unde
         center_lng: t.center_lng,
         zoom: t.zoom,
         market_channels: t.market_channels,
-        top_headlines: articles.filter((a) => a.theater === t.id).map((a) => a.title),
+        top_headlines: articles.filter((a) => a.theater === t.id).slice(0, 4).map((a) => a.title),
       })),
-      updated_at: nowIso(),
+      updated_at: activeUpdatedAt,
     } as FlashpointsResponse;
   }
 
   if (path === "/api/sitroom/theaters" && method === "GET") {
-    return st.theaters;
+    return activeTheaters;
   }
   if ((path === "/api/sitroom/theaters" || path === "/api/sitroom/theaters/custom") && method === "POST") {
     const p = body as { name: string; short_name?: string; description?: string; center_lat?: number; center_lng?: number; zoom?: number; keywords?: string[]; gdelt_query?: string; market_channels?: string[]; theater_id?: string };
@@ -481,7 +497,14 @@ export function handleSitroomDemoRequest(req: DemoParsedRequest): unknown | unde
       saveSitState(st);
       return { deleted: true, id: tid };
     }
-    const summary = st.theaters.find((x) => x.id === tid) ?? st.theaters[0];
+    const summary = activeTheaters.find((x) => x.id === tid) ?? activeTheaters[0];
+    const thMarkets =
+      snap && snap.prediction_markets.length > 0
+        ? snap.prediction_markets.filter((m) => m.theater === summary.id).slice(0, 6)
+        : [
+            { id: "pm-th-1", event_id: "ev-1", slug: "red-sea-transit", title: "Suez Monthly Transits Above Baseline by Q2?", question: "Will Suez transits exceed 1,400 vessels?", theater: summary.id, yes_prob: 34, change_24h_pts: -2, volume_24h: 85000, total_volume: 620000, liquidity: 95000, url: "https://polymarket.com", source: "Polymarket (Demo)" },
+            { id: "pm-th-2", event_id: "ev-2", slug: "brent-90-q1", title: "Brent Crude Closes Above $90 in Q1?", question: "Will front-month Brent settle above $90/bbl?", theater: summary.id, yes_prob: 21, change_24h_pts: 3, volume_24h: 112000, total_volume: 890000, liquidity: 140000, url: "https://kalshi.com", source: "Kalshi (Demo)" },
+          ];
     return {
       summary,
       timeline: [0, 1, 2, 3, 4, 5, 6].map((d) => ({
@@ -489,37 +512,34 @@ export function handleSitroomDemoRequest(req: DemoParsedRequest): unknown | unde
         volume: 8 + ((d * 3) % 7),
         avg_tone: -1.8,
       })),
-      timeline_source: "demo",
+      timeline_source: snap ? "public_snapshot" : "demo",
       category_breakdown: [{ category: "Maritime", count: 5 }, { category: "Infrastructure", count: 3 }],
-      sites: st.sites.filter((s) => s.theater === summary.id),
+      sites: activeSites.filter((s) => s.theater === summary.id),
       events: events.filter((e) => e.theater === summary.id),
       articles: articles.filter((a) => a.theater === summary.id),
-      prediction_markets: [
-        { id: "pm-th-1", event_id: "ev-1", slug: "red-sea-transit", title: "Suez Monthly Transits Above Baseline by Q2?", question: "Will Suez transits exceed 1,400 vessels?", theater: summary.id, yes_prob: 34, change_24h_pts: -2, volume_24h: 85000, total_volume: 620000, liquidity: 95000, url: "https://polymarket.com", source: "Polymarket (Demo)" },
-        { id: "pm-th-2", event_id: "ev-2", slug: "brent-90-q1", title: "Brent Crude Closes Above $90 in Q1?", question: "Will front-month Brent settle above $90/bbl?", theater: summary.id, yes_prob: 21, change_24h_pts: 3, volume_24h: 112000, total_volume: 890000, liquidity: 140000, url: "https://kalshi.com", source: "Kalshi (Demo)" },
-      ],
+      prediction_markets: thMarkets,
       sitrep: {
         theater: summary.id,
         theater_name: summary.name,
-        headline: `${summary.name}: Maritime & Infrastructure Posture ${summary.alert_level}`,
+        headline: `${summary.name}: Posture ${summary.alert_level}`,
         threat_level: summary.alert_level,
         escalation_trajectory: summary.surge_pct_24h > 5 ? "Rising" : "Steady",
-        executive_summary: `${summary.description} Multi-stream telemetry indicates steady escort tempo alongside persistent localized GNSS interference near narrow transit approaches. Commercial reroutes remain priced into Q1 freight schedules.`,
-        key_developments: articles.filter((a) => a.theater === summary.id).map((a) => a.title),
+        executive_summary: `${summary.description} ${snap ? "Public OSINT snapshot tracking " + articles.filter((a) => a.theater === summary.id).length + " recent dispatches." : "Multi-stream telemetry indicates steady escort tempo alongside persistent localized GNSS interference near narrow transit approaches."}`,
+        key_developments: articles.filter((a) => a.theater === summary.id).slice(0, 5).map((a) => a.title),
         watchouts_72h: [
           "Monitor consecutive 12h ADS-B navigation degradation windows near choke approaches.",
           "Track weekly maritime insurance surcharge notices from major P&I clubs.",
         ],
         market_implications: summary.market_channels.map((c) => `Primary transmission channel: ${c}`),
-        confidence_note: "Demo synthetic SitRep · zero live API calls",
-        model: "credenza-demo-briefcase",
-        generated_at: nowIso(),
+        confidence_note: snap ? "Public OSINT snapshot · deterministic summary" : "Demo synthetic SitRep · zero live API calls",
+        model: snap ? "public-snapshot-deterministic" : "credenza-demo-briefcase",
+        generated_at: activeUpdatedAt,
         cached: true,
       },
       has_gemini_key: true,
       exposed_holdings: [],
       alpha_locked: false,
-      updated_at: nowIso(),
+      updated_at: activeUpdatedAt,
     } as TheaterDetailResponse;
   }
 
@@ -534,18 +554,18 @@ export function handleSitroomDemoRequest(req: DemoParsedRequest): unknown | unde
         id: `upd-${Date.now()}`,
         generated_at: nowIso(),
         headline: "Intraday Briefcase Check-In · Corridors Steady",
-        overall_posture: "ELEVATED",
+        overall_posture: activeGlobalBrief.overall_posture || "ELEVATED",
         posture_shifted: false,
         what_changed: ["No new critical outages or seismic triggers detected in latest pulse."],
         action_watch: ["Keep monitoring Bab el-Mandeb tanker transit volume."],
         deltas_vs_baseline: { theater_score_deltas: { redsea: 1 }, biggest_mover: { theater: "redsea", delta: 1 } },
         model: "credenza-demo",
       };
-      st.global_brief = { ...st.global_brief, updates: [...(st.global_brief.updates || []), upd], last_updated_at: nowIso() };
+      st.global_brief = { ...activeGlobalBrief, updates: [...(st.global_brief.updates || []), upd], last_updated_at: nowIso() };
       saveSitState(st);
       return st.global_brief;
     }
-    return method === "POST" ? st.global_brief : { brief: st.global_brief, has_gemini_key: true };
+    return method === "POST" ? activeGlobalBrief : { brief: activeGlobalBrief, has_gemini_key: true };
   }
 
   if (path === "/api/sitroom/domestic/local-watch/config") {
@@ -582,6 +602,30 @@ export function handleSitroomDemoRequest(req: DemoParsedRequest): unknown | unde
 
   if (path === "/api/sitroom/domestic/overview" || path === "/api/sitroom/domestic") {
     const dayStr = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
+    if (snap && snap.domestic_ground_truth) {
+      return {
+        ground_truth: snap.domestic_ground_truth,
+        directives:
+          snap.domestic_directives && snap.domestic_directives.length > 0
+            ? snap.domestic_directives
+            : [
+                { id: "dir-1", title: "Winter Grid Reliability & Reserve Margin Guidance", agency_or_source: "FERC / NERC (Demo)", source_tier: "primary_agency", tier: "standing_policy", threat_vector: "Weather / Grid", published_at: activeUpdatedAt, url: "https://ferc.gov", summary: "Seasonal preparedness bulletin.", is_recycled_guidance: false, provenance_note: "Primary utility regulator" },
+              ],
+        chatter: {
+          chatter_index: 26,
+          verdict: "CALM_BASELINE",
+          verdict_label: "Public Snapshot",
+          verdict_summary: "Self-host Briefcase to enable live Mastodon/Lemmy chatter cross-checking.",
+          quarantined: false,
+          top_chatter_topics: [],
+          posts: [],
+          polymarket_markets: snap.prediction_markets.filter((m) => m.theater === "us_domestic").slice(0, 6),
+          sources_status: { public_snapshot: "ok" },
+          updated_at: activeUpdatedAt,
+        },
+        updated_at: activeUpdatedAt,
+      } as DomesticOverviewResponse;
+    }
     return {
       ground_truth: {
         ground_truth_index: 22,
@@ -645,23 +689,42 @@ export function handleSitroomDemoRequest(req: DemoParsedRequest): unknown | unde
   }
 
   if (path === "/api/sitroom/market-impact") {
+    if (snap && snap.market_proxies.length > 0) {
+      return {
+        proxies: snap.market_proxies,
+        portfolio_exposures: [],
+        portfolio_total_exposed_value: 0,
+        alpha_locked: false,
+        updated_at: activeUpdatedAt,
+      } as MarketImpactResponse;
+    }
     return {
       proxies: [
         { symbol: "CL=F", name: "WTI Crude Oil", group: "Energy", theaters: ["redsea"], price: 70.15, change_pct: -0.0064 },
         { symbol: "GC=F", name: "Gold Futures", group: "Safe Haven", theaters: ["redsea", "easteurope"], price: 2684.3, change_pct: 0.0031 },
         { symbol: "SMH", name: "VanEck Semiconductor ETF", group: "Tech", theaters: ["indopacific"], price: 254.2, change_pct: 0.0112 },
       ],
-      portfolio_exposures: [
-        { symbol: "NVDA", name: "NVIDIA Corporation", shares: 540, price: 162.4, market_value: 87696, unrealized_pnl_pct: 30.4, channel: "Foundry Supply Chain", sensitivity: "Moderate", theaters: ["indopacific"] },
-        { symbol: "XOM", name: "Exxon Mobil", shares: 260, price: 114.6, market_value: 29796, unrealized_pnl_pct: -3.3, channel: "Crude & Tanker Spreads", sensitivity: "High", theaters: ["redsea"] },
-      ],
-      portfolio_total_exposed_value: 117492,
+      portfolio_exposures: [],
+      portfolio_total_exposed_value: 0,
       alpha_locked: false,
       updated_at: nowIso(),
     } as MarketImpactResponse;
   }
 
   if (path === "/api/sitroom/telemetry/pulse" || path === "/api/sitroom/telemetry-pulse") {
+    if (snap) {
+      const fabAlerts = (snap.hazards || []).filter((h) => h.fab_zone_risk);
+      return {
+        hazards: snap.hazards || [],
+        fab_zone_alerts: fabAlerts,
+        space_weather: snap.space_weather,
+        outages: snap.outages || [],
+        federal_register: snap.federal_register || [],
+        mil_air_total: 0,
+        mil_air_by_theater: {},
+        updated_at: activeUpdatedAt,
+      } as TelemetryPulseResponse;
+    }
     return {
       hazards: [{ id: "eq-1", kind: "earthquake", title: "M4.8 Offshore Kuril Islands", category: "Seismic", severity: "moderate", magnitude: 4.8, depth_km: 35, lat: 46.2, lon: 151.1, tsunami: false, fab_zone_risk: false, theater: "indopacific", occurred_at: nowIso(), url: "https://earthquake.usgs.gov" }],
       fab_zone_alerts: [],
@@ -675,6 +738,19 @@ export function handleSitroomDemoRequest(req: DemoParsedRequest): unknown | unde
   }
 
   if (path === "/api/sitroom/prediction-markets") {
+    if (snap && snap.prediction_markets.length > 0) {
+      const markets = snap.prediction_markets;
+      const movers = [...markets]
+        .sort((a, b) => Math.abs(b.change_24h_pts || 0) - Math.abs(a.change_24h_pts || 0))
+        .slice(0, 6);
+      return {
+        markets,
+        movers,
+        total: markets.length,
+        degraded: false,
+        updated_at: activeUpdatedAt,
+      } as PredictionMarketsResponse;
+    }
     const markets = [
       { id: "pm-1", event_id: "ev-1", slug: "red-sea-transit", title: "Suez Monthly Transits Above Baseline by Q2?", question: "Will Suez transits exceed 1,400 vessels?", theater: "redsea", yes_prob: 34, change_24h_pts: -2, volume_24h: 85000, total_volume: 620000, liquidity: 95000, url: "https://polymarket.com", source: "Polymarket (Demo)" },
       { id: "pm-2", event_id: "ev-2", slug: "brent-90-q1", title: "Brent Crude Closes Above $90 in Q1?", question: "Will front-month Brent settle above $90/bbl?", theater: "redsea", yes_prob: 21, change_24h_pts: 3, volume_24h: 112000, total_volume: 890000, liquidity: 140000, url: "https://kalshi.com", source: "Kalshi (Demo)" },
@@ -692,7 +768,7 @@ export function handleSitroomDemoRequest(req: DemoParsedRequest): unknown | unde
   if (path === "/api/sitroom/threat-crosscheck/overview" || path === "/api/sitroom/cross-check") {
     return {
       global_check: buildTheaterCrossCheck(st, "global"),
-      theaters: st.theaters.map((t) => ({
+      theaters: activeTheaters.map((t) => ({
         theater: t.id,
         media_score: t.escalation_score,
         external_consensus_score: Math.max(0, t.escalation_score - 3),
@@ -702,7 +778,7 @@ export function handleSitroomDemoRequest(req: DemoParsedRequest): unknown | unde
         verdict: "ALIGNED",
         verdict_label: "Aligned",
       })),
-      updated_at: nowIso(),
+      updated_at: activeUpdatedAt,
     } as ThreatCrossCheckOverviewResponse;
   }
 
@@ -765,11 +841,16 @@ export function handleSitroomDemoRequest(req: DemoParsedRequest): unknown | unde
   }
 
   if (path === "/api/sitroom/news") {
+    const thFilter = (query.get("theater") || "").trim().toLowerCase();
+    const filtered =
+      thFilter && thFilter !== "all" && thFilter !== "global"
+        ? articles.filter((a) => a.theater === thFilter)
+        : articles;
     return {
-      articles,
+      articles: filtered,
       feeds: getRssFeeds(st),
-      total: articles.length,
-      updated_at: nowIso(),
+      total: filtered.length,
+      updated_at: activeUpdatedAt,
     } as NewsResponse;
   }
 

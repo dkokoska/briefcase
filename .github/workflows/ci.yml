@@ -39,8 +39,9 @@ jobs:
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
-      - name: Build Briefcase & Demo
+      - name: Build Briefcase, Demo & Site
         working-directory: frontend
         run: |
           npm run build
           npm run build:demo
+          npm run build:site
