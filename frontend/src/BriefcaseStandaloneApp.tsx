@@ -157,7 +157,10 @@ export function BriefcaseStandaloneApp() {
 
   const route = useMemo(() => {
     const parsed = matchBriefcaseHash(hash);
-    if (isPublicIntelBriefs && (parsed.isSystem || parsed.tab === "sitroom_agent")) {
+    if (
+      isPublicIntelBriefs &&
+      (parsed.isSystem || parsed.tab === "sitroom_agent" || parsed.tab === "sitroom_news")
+    ) {
       return { isSystem: false, tab: "sitroom_map" };
     }
     return parsed;
@@ -166,7 +169,9 @@ export function BriefcaseStandaloneApp() {
   const visibleNavItems = useMemo(
     () =>
       isPublicIntelBriefs
-        ? BRIEFCASE_NAV_ITEMS.filter((item) => item.id !== "sitroom_agent")
+        ? BRIEFCASE_NAV_ITEMS.filter(
+            (item) => item.id !== "sitroom_agent" && item.id !== "sitroom_news"
+          )
         : BRIEFCASE_NAV_ITEMS,
     [isPublicIntelBriefs]
   );
@@ -176,7 +181,8 @@ export function BriefcaseStandaloneApp() {
       const requested = nextHash || "#/sitroom/map";
       const parsed = matchBriefcaseHash(requested);
       const target =
-        isPublicIntelBriefs && (parsed.isSystem || parsed.tab === "sitroom_agent")
+        isPublicIntelBriefs &&
+        (parsed.isSystem || parsed.tab === "sitroom_agent" || parsed.tab === "sitroom_news")
           ? "#/sitroom/map"
           : requested;
       if (window.location.hash !== target) {
@@ -282,7 +288,10 @@ export function BriefcaseStandaloneApp() {
           chordPrefixRef.current.timer = null;
         }
         const dest = CHORD_ROUTES[low];
-        if (dest && !(isPublicIntelBriefs && (low === "w" || low === "s"))) {
+        if (
+          dest &&
+          !(isPublicIntelBriefs && (low === "w" || low === "s" || low === "n" || low === "v"))
+        ) {
           e.preventDefault();
           handleNavigateHash(dest);
         }
@@ -766,18 +775,22 @@ export function BriefcaseStandaloneApp() {
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
         className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0d1424]/95 backdrop-blur-md border-t border-slate-800/90"
       >
-        <div className="grid grid-cols-5 h-14">
-          {[
-            { id: "sitroom_map", label: "Map", hash: "#/sitroom/map", icon: <Globe2 className="w-[18px] h-[18px]" /> },
-            { id: "sitroom_desk", label: "Desk", hash: "#/sitroom/desk", icon: <Radar className="w-[18px] h-[18px]" /> },
-            { id: "sitroom_theaters", label: "Theaters", hash: "#/sitroom/theaters", icon: <Crosshair className="w-[18px] h-[18px]" /> },
-            isPublicIntelBriefs
-              ? { id: "sitroom_domestic", label: "Homeland", hash: "#/sitroom/domestic", icon: <ShieldAlert className="w-[18px] h-[18px]" /> }
-              : { id: "sitroom_news", label: "OSINT", hash: "#/sitroom/news", icon: <Newspaper className="w-[18px] h-[18px]" /> },
-            isPublicIntelBriefs
-              ? { id: "sitroom_news", label: "OSINT", hash: "#/sitroom/news", icon: <Newspaper className="w-[18px] h-[18px]" /> }
-              : { id: "sitroom_agent", label: "Whisper", hash: "#/sitroom/agent", icon: <Bot className="w-[18px] h-[18px]" /> },
-          ].map((item) => {
+        <div className={`grid ${isPublicIntelBriefs ? "grid-cols-4" : "grid-cols-5"} h-14`}>
+          {(isPublicIntelBriefs
+            ? [
+                { id: "sitroom_map", label: "Map", hash: "#/sitroom/map", icon: <Globe2 className="w-[18px] h-[18px]" /> },
+                { id: "sitroom_desk", label: "Desk", hash: "#/sitroom/desk", icon: <Radar className="w-[18px] h-[18px]" /> },
+                { id: "sitroom_theaters", label: "Theaters", hash: "#/sitroom/theaters", icon: <Crosshair className="w-[18px] h-[18px]" /> },
+                { id: "sitroom_domestic", label: "Homeland", hash: "#/sitroom/domestic", icon: <ShieldAlert className="w-[18px] h-[18px]" /> },
+              ]
+            : [
+                { id: "sitroom_map", label: "Map", hash: "#/sitroom/map", icon: <Globe2 className="w-[18px] h-[18px]" /> },
+                { id: "sitroom_desk", label: "Desk", hash: "#/sitroom/desk", icon: <Radar className="w-[18px] h-[18px]" /> },
+                { id: "sitroom_theaters", label: "Theaters", hash: "#/sitroom/theaters", icon: <Crosshair className="w-[18px] h-[18px]" /> },
+                { id: "sitroom_news", label: "OSINT", hash: "#/sitroom/news", icon: <Newspaper className="w-[18px] h-[18px]" /> },
+                { id: "sitroom_agent", label: "Whisper", hash: "#/sitroom/agent", icon: <Bot className="w-[18px] h-[18px]" /> },
+              ]
+          ).map((item) => {
             const active = isNavActive(item.id);
             return (
               <button

@@ -323,43 +323,51 @@ export const DomesticIntelPage: React.FC<Props> = ({ onLocateOnMap, onNavigateHa
         stickyTopClass="top-16"
         accent="rose"
         ariaLabel="Homeland views"
-        activeTab={section}
+        activeTab={IS_DEMO_MODE && section === "chatter" ? "ground_truth" : section}
         onTabChange={(id) => setSection(id as SectionTab)}
         topContent={
           <div className="p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2 min-w-0">
-                {chatter && (
-                  <span
-                    className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${chatterVerdictStyle(
-                      chatter.verdict
-                    )}`}
-                  >
-                    {chatter.verdict_label}
+                {IS_DEMO_MODE ? (
+                  <span className="px-2 py-0.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 text-[10px] font-bold">
+                    US Ground Truth · Public Snapshot
                   </span>
+                ) : (
+                  chatter && (
+                    <span
+                      className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${chatterVerdictStyle(
+                        chatter.verdict
+                      )}`}
+                    >
+                      {chatter.verdict_label}
+                    </span>
+                  )
                 )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => onNavigateHash?.("#/sitroom/desk?tab=settings")}
-                  title="Manage ACLED Sync & CSV/XLSX Import in Situation Desk → Settings"
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium transition ${
-                    (acledCfg?.row_count ?? 0) > 0 || acledCfg?.configured
-                      ? "bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/40 text-emerald-200"
-                      : "bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-300"
-                  }`}
-                >
-                  <KeyRound className="w-3.5 h-3.5" />
-                  <span>
-                    {(acledCfg?.row_count ?? 0) > 0
-                      ? `ACLED (${acledCfg?.row_count.toLocaleString()} rows)`
-                      : acledCfg?.configured
-                        ? `ACLED Ready`
-                        : "myACLED Setup"}
-                  </span>
-                </button>
+                {!IS_DEMO_MODE && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigateHash?.("#/sitroom/desk?tab=settings")}
+                    title="Manage ACLED Sync & CSV/XLSX Import in Situation Desk → Settings"
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium transition ${
+                      (acledCfg?.row_count ?? 0) > 0 || acledCfg?.configured
+                        ? "bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/40 text-emerald-200"
+                        : "bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-300"
+                    }`}
+                  >
+                    <KeyRound className="w-3.5 h-3.5" />
+                    <span>
+                      {(acledCfg?.row_count ?? 0) > 0
+                        ? `ACLED (${acledCfg?.row_count.toLocaleString()} rows)`
+                        : acledCfg?.configured
+                          ? `ACLED Ready`
+                          : "myACLED Setup"}
+                    </span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => onLocateOnMap("us_domestic")}
@@ -368,19 +376,21 @@ export const DomesticIntelPage: React.FC<Props> = ({ onLocateOnMap, onNavigateHa
                   <MapPin className="w-3.5 h-3.5" />
                   Map
                 </button>
-                <button
-                  type="button"
-                  disabled={refreshing}
-                  onClick={() => void loadData(true)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-200 text-xs font-semibold disabled:opacity-50"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
-                  <span>{refreshing ? "Refreshing..." : "Refresh Live"}</span>
-                </button>
+                {!IS_DEMO_MODE && (
+                  <button
+                    type="button"
+                    disabled={refreshing}
+                    onClick={() => void loadData(true)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-200 text-xs font-semibold disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
+                    <span>{refreshing ? "Refreshing..." : "Refresh Live"}</span>
+                  </button>
+                )}
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            <div className={`grid grid-cols-1 ${IS_DEMO_MODE ? "" : "md:grid-cols-2"} gap-2.5`}>
               <div className="rounded-lg bg-slate-900/75 border border-slate-800 px-3 py-2 flex items-center justify-between gap-3 text-xs">
                 <span className="font-semibold text-emerald-300 inline-flex items-center gap-1.5 shrink-0">
                   <ShieldCheck className="w-3.5 h-3.5" /> Ground Truth
@@ -394,18 +404,20 @@ export const DomesticIntelPage: React.FC<Props> = ({ onLocateOnMap, onNavigateHa
                 <span className="font-bold tabular-nums text-slate-100 shrink-0">{gt?.ground_truth_index ?? "—"}/100</span>
               </div>
 
-              <div className="rounded-lg bg-slate-900/75 border border-slate-800 px-3 py-2 flex items-center justify-between gap-3 text-xs">
-                <span className="font-semibold text-cyan-300 inline-flex items-center gap-1.5 shrink-0">
-                  <MessageSquareWarning className="w-3.5 h-3.5" /> Quarantined Chatter
-                </span>
-                <div className="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-cyan-400 transition-all"
-                    style={{ width: `${Math.min(100, chatter?.chatter_index ?? 0)}%` }}
-                  />
+              {!IS_DEMO_MODE && (
+                <div className="rounded-lg bg-slate-900/75 border border-slate-800 px-3 py-2 flex items-center justify-between gap-3 text-xs">
+                  <span className="font-semibold text-cyan-300 inline-flex items-center gap-1.5 shrink-0">
+                    <MessageSquareWarning className="w-3.5 h-3.5" /> Quarantined Chatter
+                  </span>
+                  <div className="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-cyan-400 transition-all"
+                      style={{ width: `${Math.min(100, chatter?.chatter_index ?? 0)}%` }}
+                    />
+                  </div>
+                  <span className="font-bold tabular-nums text-slate-100 shrink-0">{chatter?.chatter_index ?? "—"}/100</span>
                 </div>
-                <span className="font-bold tabular-nums text-slate-100 shrink-0">{chatter?.chatter_index ?? "—"}/100</span>
-              </div>
+              )}
             </div>
           </div>
         }
@@ -420,15 +432,19 @@ export const DomesticIntelPage: React.FC<Props> = ({ onLocateOnMap, onNavigateHa
               </span>
             ),
           },
-          {
-            id: "chatter",
-            label: "Chatter Boards",
-            badge: (
-              <span className="px-1.5 py-0.5 rounded bg-slate-950/80 text-[10px] text-slate-300 tabular-nums">
-                {chatter?.posts?.length ?? 0}
-              </span>
-            ),
-          },
+          ...(IS_DEMO_MODE
+            ? []
+            : [
+                {
+                  id: "chatter",
+                  label: "Chatter Boards",
+                  badge: (
+                    <span className="px-1.5 py-0.5 rounded bg-slate-950/80 text-[10px] text-slate-300 tabular-nums">
+                      {chatter?.posts?.length ?? 0}
+                    </span>
+                  ),
+                },
+              ]),
           ...(IS_DEMO_MODE
             ? []
             : [
