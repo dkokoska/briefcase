@@ -74,7 +74,7 @@
 ## Quick Start
 
 ### 1. Try the Live Site & Browser Demo (Zero Install)
-Open **[https://intelbriefs.com](https://intelbriefs.com)** (live public OSINT snapshot + browser terminal at `/demo/`) or the GitHub Pages mirror **[https://dkokoska.github.io/briefcase/](https://dkokoska.github.io/briefcase/)** — runs entirely in your browser with state stored in `localStorage`.
+Open **[https://intelbriefs.com](https://intelbriefs.com)** (opens directly into the live public OSINT terminal backed by a refreshed public snapshot) or the GitHub Pages mirror **[https://dkokoska.github.io/briefcase/](https://dkokoska.github.io/briefcase/)** — runs entirely in your browser with scratchpad dossiers saved to `localStorage`.
 
 ### 2. Docker (One Command)
 ```bash

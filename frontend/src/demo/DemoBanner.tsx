@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { ArrowLeft, ExternalLink, Monitor, RotateCcw, Sparkles } from "lucide-react";
+import { ArrowLeft, ExternalLink, Info, Monitor, RefreshCw, RotateCcw, Sparkles } from "lucide-react";
 import { resetDemoState } from "./isDemo";
 import {
   formatSnapshotAge,
   getPublicBriefcaseSnapshot,
+  refreshPublicBriefcaseSnapshot,
   subscribePublicSnapshot,
   type PublicBriefcaseSnapshot,
 } from "./publicSnapshot";
@@ -11,9 +12,10 @@ import {
 interface Props {
   compact?: boolean;
   onNavigateHash: (hash: string) => void;
+  onOpenAbout?: () => void;
 }
 
-export const DemoBanner: React.FC<Props> = ({ compact = false, onNavigateHash }) => {
+export const DemoBanner: React.FC<Props> = ({ compact = false, onNavigateHash, onOpenAbout }) => {
   const isStandaloneAlpha = import.meta.env.VITE_ALPHA_STANDALONE === "true";
   const isStandaloneBriefcase = import.meta.env.VITE_BRIEFCASE_STANDALONE === "true";
   const isStandalone = isStandaloneAlpha || isStandaloneBriefcase;
@@ -22,12 +24,71 @@ export const DemoBanner: React.FC<Props> = ({ compact = false, onNavigateHash })
   const [snapshot, setSnapshot] = useState<PublicBriefcaseSnapshot | null>(() =>
     isStandaloneBriefcase ? getPublicBriefcaseSnapshot() : null
   );
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     if (!isStandaloneBriefcase) return;
     setSnapshot(getPublicBriefcaseSnapshot());
     return subscribePublicSnapshot((next) => setSnapshot(next));
   }, [isStandaloneBriefcase]);
+
+  const handleRefreshSnapshot = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      await refreshPublicBriefcaseSnapshot();
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  if (isStandaloneBriefcase) {
+    return (
+      <div className="shrink-0 border-b border-emerald-500/20 bg-gradient-to-r from-[#08131d] via-[#0c1a27] to-[#08131d] px-4 py-1.5 text-xs text-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          {snapshot ? (
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-bold tracking-wide text-[10px] shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              LIVE OSINT SNAPSHOT · {formatSnapshotAge(snapshot.generated_at).toUpperCase()}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-500/35 text-cyan-300 font-bold tracking-wide text-[10px] shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
+              PUBLIC OSINT EDITION
+            </span>
+          )}
+          {!compact && (
+            <span className="text-slate-400 truncate text-[11px]">
+              Public feeds only · Always verify against primary sources
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => void handleRefreshSnapshot()}
+            disabled={refreshing}
+            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-emerald-500/12 hover:bg-emerald-500/22 border border-emerald-500/35 text-emerald-200 text-[11px] font-medium transition disabled:opacity-60"
+            title="Fetch latest public OSINT snapshot"
+          >
+            <RefreshCw className={`w-3 h-3 ${refreshing ? "animate-spin" : ""}`} />
+            <span>{refreshing ? "Refreshing…" : "Refresh"}</span>
+          </button>
+          {onOpenAbout && (
+            <button
+              type="button"
+              onClick={onOpenAbout}
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-medium transition"
+            >
+              <Info className="w-3 h-3 text-cyan-300" />
+              <span>About &amp; Self-Host</span>
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="shrink-0 border-b border-cyan-500/20 bg-gradient-to-r from-[#091426] via-[#0e1b33] to-[#091426] px-4 py-1.5 text-xs text-slate-200 flex flex-wrap items-center justify-between gap-2">

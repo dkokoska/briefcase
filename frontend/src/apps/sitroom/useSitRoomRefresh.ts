@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { PUBLIC_SNAPSHOT_REFRESH_EVENT } from "../../demo/publicSnapshot";
 import { sitroomApi } from "./api";
 import type { SitRoomRefreshStatus } from "./types";
 
@@ -41,6 +42,7 @@ export function useSitRoomRefresh(): SitRoomRefreshHandle {
   const [status, setStatus] = useState<SitRoomRefreshStatus | null>(null);
   const [triggering, setTriggering] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState<boolean>(() => getSitRoomAutoRefreshPref());
+  const [snapshotRev, setSnapshotRev] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const mountedRef = useRef(true);
 
@@ -156,10 +158,21 @@ export function useSitRoomRefresh(): SitRoomRefreshHandle {
     };
   }, []);
 
+  useEffect(() => {
+    const onSnapshotRefreshed = () => {
+      setSnapshotRev((r) => r + 1);
+      void fetchStatus();
+    };
+    window.addEventListener(PUBLIC_SNAPSHOT_REFRESH_EVENT, onSnapshotRefreshed);
+    return () => {
+      window.removeEventListener(PUBLIC_SNAPSHOT_REFRESH_EVENT, onSnapshotRefreshed);
+    };
+  }, [fetchStatus]);
+
   return {
     status,
     isRefreshing: triggering || Boolean(status?.running),
-    revision: status?.revision ?? 0,
+    revision: (status?.revision ?? 0) + snapshotRev,
     autoRefresh,
     toggleAutoRefresh,
     triggerRefresh,

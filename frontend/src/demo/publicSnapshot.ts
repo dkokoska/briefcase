@@ -94,13 +94,19 @@ export function formatSnapshotAge(iso?: string | null): string {
   return `${diffDay}d ago`;
 }
 
-async function fetchCandidateSnapshot(url: string): Promise<PublicBriefcaseSnapshot | null> {
+export const PUBLIC_SNAPSHOT_REFRESH_EVENT = "briefcase:snapshot-refreshed";
+
+async function fetchCandidateSnapshot(
+  url: string,
+  bypassCache = false
+): Promise<PublicBriefcaseSnapshot | null> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 2500);
+  const timer = setTimeout(() => controller.abort(), 3500);
   try {
     const resp = await fetch(url, {
       method: "GET",
       headers: { Accept: "application/json" },
+      cache: bypassCache ? "no-cache" : "default",
       signal: controller.signal,
     });
     if (!resp.ok) return null;
@@ -143,4 +149,20 @@ export function ensurePublicBriefcaseSnapshotLoaded(): Promise<PublicBriefcaseSn
   })();
 
   return loadPromise;
+}
+
+export async function refreshPublicBriefcaseSnapshot(): Promise<PublicBriefcaseSnapshot | null> {
+  if (typeof window === "undefined" || typeof fetch === "undefined") {
+    return cachedSnapshot;
+  }
+  for (const url of SNAPSHOT_URLS) {
+    const snap = await fetchCandidateSnapshot(url, true);
+    if (snap) {
+      cachedSnapshot = snap;
+      notifyListeners();
+      window.dispatchEvent(new CustomEvent(PUBLIC_SNAPSHOT_REFRESH_EVENT, { detail: snap }));
+      return snap;
+    }
+  }
+  return cachedSnapshot;
 }

@@ -239,21 +239,27 @@ function buildInitialSitRoomState(): SitRoomDemoState {
     updates: [],
   };
 
+  const isPublicBriefcase = import.meta.env.VITE_BRIEFCASE_STANDALONE === "true";
+
   return {
     theaters,
     sites,
     global_brief,
-    watch_rules: [
-      { id: 1, keyword: "semiconductor", theater: "indopacific", min_severity: "elevated", enabled: true, created_at: now },
-      { id: 2, keyword: "chokepoint", theater: "redsea", min_severity: "high", enabled: true, created_at: now },
-    ],
-    rss_feeds: [
-      { id: 1, name: "Maritime Security Wire (Demo)", url: "https://example.com/rss", theater: "redsea", category: "maritime", enabled: true, created_at: now, last_status: "ok", last_item_count: 2 },
-      { id: 2, name: "Indo-Pacific Cable & Trade (Demo)", url: "https://example.com/rss2", theater: "indopacific", category: "infrastructure", enabled: true, created_at: now, last_status: "ok", last_item_count: 1 },
-    ],
-    cases,
-    case_items,
-    case_briefs,
+    watch_rules: isPublicBriefcase
+      ? []
+      : [
+          { id: 1, keyword: "semiconductor", theater: "indopacific", min_severity: "elevated", enabled: true, created_at: now },
+          { id: 2, keyword: "chokepoint", theater: "redsea", min_severity: "high", enabled: true, created_at: now },
+        ],
+    rss_feeds: isPublicBriefcase
+      ? []
+      : [
+          { id: 1, name: "Maritime Security Wire (Demo)", url: "https://example.com/rss", theater: "redsea", category: "maritime", enabled: true, created_at: now, last_status: "ok", last_item_count: 2 },
+          { id: 2, name: "Indo-Pacific Cable & Trade (Demo)", url: "https://example.com/rss2", theater: "indopacific", category: "infrastructure", enabled: true, created_at: now, last_status: "ok", last_item_count: 1 },
+        ],
+    cases: isPublicBriefcase ? [] : cases,
+    case_items: isPublicBriefcase ? [] : case_items,
+    case_briefs: isPublicBriefcase ? {} : case_briefs,
     local_config: {
       state_code: "MA",
       locations: ["Boston, MA", "Cambridge, MA"],
