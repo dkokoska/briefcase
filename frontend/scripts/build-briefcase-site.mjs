@@ -474,6 +474,8 @@ const indexHtml = `<!doctype html>
         <div class="foot-row">
           <span>IntelBriefs.com · Powered by open-source Briefcase (${appVersion}) · Public feeds only, always verify against primary sources.</span>
           <div class="foot-links">
+            <a href="https://cogworks.live" target="_blank" rel="noopener noreferrer">CogWorks</a>
+            <a href="https://mollab.org" target="_blank" rel="noopener noreferrer">MolLab</a>
             <a href="https://intelbriefs.com">IntelBriefs</a>
             <a href="https://alphasportal.com" target="_blank" rel="noopener noreferrer">AlphasPortal</a>
             <a href="https://thedude.page" target="_blank" rel="noopener noreferrer">The Dude Page</a>
