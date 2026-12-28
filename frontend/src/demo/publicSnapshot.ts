@@ -1,16 +1,20 @@
 import type {
   CivilDirectiveItem,
+  ConvergenceResponse,
   DomesticGroundTruthPayload,
   FederalRegisterDoc,
   GlobalBriefResponse,
   InternetOutageAlert,
   MarketProxyQuote,
+  MilAirResponse,
   PhysicalHazardItem,
   PredictionMarketItem,
+  SitRepResponse,
   SitRoomArticle,
   SpaceWeatherStatus,
   StrategicSite,
   TheaterSummary,
+  ThreatCrossCheckOverviewResponse,
 } from "../apps/sitroom/types";
 
 export interface PublicBriefcaseSnapshot {
@@ -20,6 +24,10 @@ export interface PublicBriefcaseSnapshot {
   theaters: TheaterSummary[];
   sites: StrategicSite[];
   global_brief: GlobalBriefResponse;
+  theater_sitreps?: Record<string, SitRepResponse>;
+  convergence?: ConvergenceResponse | null;
+  threat_crosscheck?: ThreatCrossCheckOverviewResponse | null;
+  mil_air?: MilAirResponse | null;
   articles: SitRoomArticle[];
   hazards: PhysicalHazardItem[];
   space_weather: SpaceWeatherStatus;

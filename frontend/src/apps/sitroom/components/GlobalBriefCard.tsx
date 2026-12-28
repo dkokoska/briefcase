@@ -49,7 +49,6 @@ export const GlobalBriefCard: React.FC<Props> = ({
   const isStandalone = standalone || import.meta.env.VITE_BRIEFCASE_STANDALONE === "true";
   const [copied, setCopied] = useState(false);
   const [localOnly, setLocalOnly] = useState(false);
-  const [showBaseline, setShowBaseline] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
 
   const busy = loading || updating;
@@ -90,9 +89,13 @@ export const GlobalBriefCard: React.FC<Props> = ({
       "",
       "## Top Escalation Risks",
       ...brief.top_escalation_risks.map((r) => `- ${r}`),
-      "",
-      `## ${isStandalone ? "Market & Exposure Notes" : "Portfolio Action Notes"}`,
-      ...brief.portfolio_action_notes.map((p) => `- ${p}`),
+      ...(brief.portfolio_action_notes.length > 0
+        ? [
+            "",
+            `## ${isStandalone ? "Market & Exposure Notes" : "Portfolio Action Notes"}`,
+            ...brief.portfolio_action_notes.map((p) => `- ${p}`),
+          ]
+        : []),
       "",
       "## Watch Next 24h",
       ...brief.watch_next_24h.map((w) => `- ${w}`),
@@ -108,6 +111,7 @@ export const GlobalBriefCard: React.FC<Props> = ({
 
   const renderBaselineBody = () => {
     if (!brief) return null;
+    const hasPortfolioNotes = brief.portfolio_action_notes.length > 0;
     return (
       <div className="space-y-4">
         <div className="bg-slate-900/70 border border-slate-800 rounded-lg p-3.5 space-y-1.5">
@@ -140,7 +144,7 @@ export const GlobalBriefCard: React.FC<Props> = ({
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className={`grid grid-cols-1 ${hasPortfolioNotes ? "md:grid-cols-3" : "md:grid-cols-2"} gap-3`}>
           <div className="bg-slate-900/50 border border-slate-800 rounded-lg p-3 space-y-1.5">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-rose-300">
               Top Escalation Risks
@@ -152,16 +156,18 @@ export const GlobalBriefCard: React.FC<Props> = ({
             </ul>
           </div>
 
-          <div className="bg-slate-900/50 border border-slate-800 rounded-lg p-3 space-y-1.5">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
-              {isStandalone ? "Market & Exposure Notes" : "Portfolio Action Notes"}
+          {hasPortfolioNotes && (
+            <div className="bg-slate-900/50 border border-slate-800 rounded-lg p-3 space-y-1.5">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
+                {isStandalone ? "Market & Exposure Notes" : "Portfolio Action Notes"}
+              </div>
+              <ul className="space-y-1 text-xs text-slate-300 list-disc pl-4">
+                {brief.portfolio_action_notes.map((item, idx) => (
+                  <li key={idx}>{item}</li>
+                ))}
+              </ul>
             </div>
-            <ul className="space-y-1 text-xs text-slate-300 list-disc pl-4">
-              {brief.portfolio_action_notes.map((item, idx) => (
-                <li key={idx}>{item}</li>
-              ))}
-            </ul>
-          </div>
+          )}
 
           <div className="bg-slate-900/50 border border-slate-800 rounded-lg p-3 space-y-1.5">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-amber-300">
@@ -310,6 +316,40 @@ export const GlobalBriefCard: React.FC<Props> = ({
         </div>
       ) : (
         <div className="space-y-3.5">
+          {!isStandalone && !alphaLocked && exposedHoldings.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 rounded-lg bg-slate-900/60 border border-slate-800 px-3 py-2">
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-300 mr-1">
+                <Briefcase className="w-3 h-3" /> Your Exposed Holdings:
+              </span>
+              {exposedHoldings.slice(0, 8).map((h) => (
+                <button
+                  key={h.symbol}
+                  type="button"
+                  onClick={() => onNavigateHash?.(`#/stock/${encodeURIComponent(h.symbol)}`)}
+                  title={`${h.channel} (${h.sensitivity})`}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-950 hover:bg-slate-800 border border-cyan-500/35 text-[11px] text-cyan-300 font-semibold transition"
+                >
+                  <span>{h.symbol}</span>
+                  <span className="text-[10px] text-slate-400 font-normal">{h.sensitivity}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {latestUpdate ? (
+            <div className="border border-slate-800 rounded-lg bg-slate-900/40">
+              <div className="w-full flex items-center justify-between px-3 py-2 text-[11px] font-semibold text-slate-300">
+                <span>
+                  Morning PDB Baseline · {formatRelativeTime(brief.generated_at)} · {brief.overall_posture}
+                </span>
+                <span className="text-[10px] text-slate-500">Full Synthesis</span>
+              </div>
+              <div className="border-t border-slate-800 p-3">{renderBaselineBody()}</div>
+            </div>
+          ) : (
+            renderBaselineBody()
+          )}
+
           {latestUpdate && (
             <div className="rounded-xl border border-cyan-500/35 bg-cyan-500/[0.04] p-3.5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -370,26 +410,6 @@ export const GlobalBriefCard: React.FC<Props> = ({
             </div>
           )}
 
-          {!isStandalone && !alphaLocked && exposedHoldings.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 rounded-lg bg-slate-900/60 border border-slate-800 px-3 py-2">
-              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-300 mr-1">
-                <Briefcase className="w-3 h-3" /> Your Exposed Holdings:
-              </span>
-              {exposedHoldings.slice(0, 8).map((h) => (
-                <button
-                  key={h.symbol}
-                  type="button"
-                  onClick={() => onNavigateHash?.(`#/stock/${encodeURIComponent(h.symbol)}`)}
-                  title={`${h.channel} (${h.sensitivity})`}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-950 hover:bg-slate-800 border border-cyan-500/35 text-[11px] text-cyan-300 font-semibold transition"
-                >
-                  <span>{h.symbol}</span>
-                  <span className="text-[10px] text-slate-400 font-normal">{h.sensitivity}</span>
-                </button>
-              ))}
-            </div>
-          )}
-
           {earlierUpdates.length > 0 && (
             <div className="border border-slate-800 rounded-lg bg-slate-900/40">
               <button
@@ -424,25 +444,6 @@ export const GlobalBriefCard: React.FC<Props> = ({
                 </div>
               )}
             </div>
-          )}
-
-          {latestUpdate ? (
-            <div className="border border-slate-800 rounded-lg bg-slate-900/40">
-              <button
-                type="button"
-                onClick={() => setShowBaseline((s) => !s)}
-                className="w-full flex items-center justify-between px-3 py-2 text-left text-[11px] font-semibold text-slate-300 hover:text-slate-100"
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  {showBaseline ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-                  Morning PDB Baseline · {formatRelativeTime(brief.generated_at)} · {brief.overall_posture}
-                </span>
-                <span className="text-[10px] text-slate-500">Full Synthesis</span>
-              </button>
-              {showBaseline && <div className="border-t border-slate-800 p-3">{renderBaselineBody()}</div>}
-            </div>
-          ) : (
-            renderBaselineBody()
           )}
         </div>
       )}
