@@ -9,7 +9,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { AlertTriangle, Briefcase, ExternalLink, MapPin, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Briefcase, ExternalLink, MapPin, Scale, ShieldCheck } from "lucide-react";
 import { FolderTabShell } from "../../../core/components/FolderTabBar";
 import {
   CATEGORY_LABELS,
@@ -39,9 +39,8 @@ const FALLBACK_THEATERS: Array<{ id: string; label: string; is_custom?: boolean 
   { id: "korea", label: "Korean Peninsula" },
   { id: "indo_pacific", label: "Taiwan & Indo-Pacific" },
   { id: "africa_other", label: "Sudan / Red Sea" },
-  { id: "americas_latam", label: "Americas & LatAm" },
+  { id: "americas_latam", label: "Americas & Caribbean" },
   { id: "us_domestic", label: "US Domestic" },
-  { id: "global", label: "Global Overview" },
 ];
 
 export const TheatersPage: React.FC<Props> = ({
@@ -169,12 +168,9 @@ export const TheatersPage: React.FC<Props> = ({
             <div className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 {(theaterList.length > 0
-                  ? [
-                      ...theaterList
-                        .filter((t) => t.id !== "global")
-                        .map((t) => ({ id: t.id, label: t.short_name || t.name, is_custom: Boolean(t.is_custom) })),
-                      { id: "global", label: "Global Overview", is_custom: false },
-                    ]
+                  ? theaterList
+                      .filter((t) => t.id !== "global")
+                      .map((t) => ({ id: t.id, label: t.short_name || t.name, is_custom: Boolean(t.is_custom) }))
                   : FALLBACK_THEATERS
                 ).map((t) => (
                   <button
@@ -208,6 +204,26 @@ export const TheatersPage: React.FC<Props> = ({
                     Domestic Deep-Dive
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const label =
+                      detail?.summary?.name ||
+                      theaterList.find((t) => t.id === theater)?.name ||
+                      FALLBACK_THEATERS.find((t) => t.id === theater)?.label ||
+                      theater;
+                    const target = `#/metis?tab=debate&mode=briefcase&theater=${encodeURIComponent(
+                      theater
+                    )}&name=${encodeURIComponent(label)}`;
+                    if (onNavigateHash) onNavigateHash(target);
+                    else window.location.hash = target;
+                  }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/40 text-amber-200 text-xs font-medium"
+                  title="Open a two-voice Metis Debate on this theater"
+                >
+                  <Scale className="w-3.5 h-3.5" />
+                  Debate
+                </button>
                 <button
                   type="button"
                   onClick={() => onLocateOnMap(theater)}

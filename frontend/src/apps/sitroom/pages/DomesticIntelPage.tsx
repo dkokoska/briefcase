@@ -48,7 +48,6 @@ import type {
   LocalAuthorityLink,
   LocalSafetyWatchResponse,
 } from "../types";
-import { IS_DEMO_MODE } from "../../../demo/isDemo";
 import type { SitRoomRefreshHandle } from "../useSitRoomRefresh";
 
 interface Props {
@@ -145,8 +144,8 @@ export const DomesticIntelPage: React.FC<Props> = ({ onLocateOnMap, onNavigateHa
       try {
         const [ov, ac, lw] = await Promise.all([
           sitroomApi.getDomesticOverview(windowSpan, force),
-          IS_DEMO_MODE ? Promise.resolve(null) : sitroomApi.getAcledConfig().catch(() => null),
-          IS_DEMO_MODE ? Promise.resolve(null) : sitroomApi.getLocalSafetyWatch(force).catch(() => null),
+          sitroomApi.getAcledConfig().catch(() => null),
+          sitroomApi.getLocalSafetyWatch(force).catch(() => null),
         ]);
         if (myReq !== reqIdRef.current) return;
         setOverview(ov);
@@ -323,51 +322,37 @@ export const DomesticIntelPage: React.FC<Props> = ({ onLocateOnMap, onNavigateHa
         stickyTopClass="top-16"
         accent="rose"
         ariaLabel="Homeland views"
-        activeTab={IS_DEMO_MODE && section === "chatter" ? "ground_truth" : section}
+        activeTab={section}
         onTabChange={(id) => setSection(id as SectionTab)}
         topContent={
           <div className="p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2 min-w-0">
-                {IS_DEMO_MODE ? (
-                  <span className="px-2 py-0.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 text-[10px] font-bold">
-                    US Ground Truth · Public Snapshot
+                {chatter && (
+                  <span
+                    className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${chatterVerdictStyle(
+                      chatter.verdict
+                    )}`}
+                  >
+                    {chatter.verdict_label}
                   </span>
-                ) : (
-                  chatter && (
-                    <span
-                      className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${chatterVerdictStyle(
-                        chatter.verdict
-                      )}`}
-                    >
-                      {chatter.verdict_label}
-                    </span>
-                  )
                 )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {!IS_DEMO_MODE && (
-                  <button
-                    type="button"
-                    onClick={() => onNavigateHash?.("#/sitroom/desk?tab=settings")}
-                    title="Manage ACLED Sync & CSV/XLSX Import in Situation Desk → Settings"
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium transition ${
-                      (acledCfg?.row_count ?? 0) > 0 || acledCfg?.configured
-                        ? "bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/40 text-emerald-200"
-                        : "bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-300"
-                    }`}
-                  >
-                    <KeyRound className="w-3.5 h-3.5" />
-                    <span>
-                      {(acledCfg?.row_count ?? 0) > 0
-                        ? `ACLED (${acledCfg?.row_count.toLocaleString()} rows)`
-                        : acledCfg?.configured
-                          ? `ACLED Ready`
-                          : "myACLED Setup"}
-                    </span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => onNavigateHash?.("#/sitroom/desk?tab=settings")}
+                  title={
+                    (acledCfg?.row_count ?? 0) > 0
+                      ? `ACLED connected (${acledCfg?.row_count.toLocaleString()} historical rows) — manage in Situation Desk → Settings`
+                      : "Manage ACLED Sync & CSV/XLSX Import in Situation Desk → Settings"
+                  }
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900/70 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-slate-200 text-xs font-medium transition"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  <span>ACLED</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => onLocateOnMap("us_domestic")}
@@ -376,21 +361,19 @@ export const DomesticIntelPage: React.FC<Props> = ({ onLocateOnMap, onNavigateHa
                   <MapPin className="w-3.5 h-3.5" />
                   Map
                 </button>
-                {!IS_DEMO_MODE && (
-                  <button
-                    type="button"
-                    disabled={refreshing}
-                    onClick={() => void loadData(true)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-200 text-xs font-semibold disabled:opacity-50"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
-                    <span>{refreshing ? "Refreshing..." : "Refresh Live"}</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  disabled={refreshing}
+                  onClick={() => void loadData(true)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-200 text-xs font-semibold disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
+                  <span>{refreshing ? "Refreshing..." : "Refresh Live"}</span>
+                </button>
               </div>
             </div>
 
-            <div className={`grid grid-cols-1 ${IS_DEMO_MODE ? "" : "md:grid-cols-2"} gap-2.5`}>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               <div className="rounded-lg bg-slate-900/75 border border-slate-800 px-3 py-2 flex items-center justify-between gap-3 text-xs">
                 <span className="font-semibold text-emerald-300 inline-flex items-center gap-1.5 shrink-0">
                   <ShieldCheck className="w-3.5 h-3.5" /> Ground Truth
@@ -404,20 +387,18 @@ export const DomesticIntelPage: React.FC<Props> = ({ onLocateOnMap, onNavigateHa
                 <span className="font-bold tabular-nums text-slate-100 shrink-0">{gt?.ground_truth_index ?? "—"}/100</span>
               </div>
 
-              {!IS_DEMO_MODE && (
-                <div className="rounded-lg bg-slate-900/75 border border-slate-800 px-3 py-2 flex items-center justify-between gap-3 text-xs">
-                  <span className="font-semibold text-cyan-300 inline-flex items-center gap-1.5 shrink-0">
-                    <MessageSquareWarning className="w-3.5 h-3.5" /> Quarantined Chatter
-                  </span>
-                  <div className="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-cyan-400 transition-all"
-                      style={{ width: `${Math.min(100, chatter?.chatter_index ?? 0)}%` }}
-                    />
-                  </div>
-                  <span className="font-bold tabular-nums text-slate-100 shrink-0">{chatter?.chatter_index ?? "—"}/100</span>
+              <div className="rounded-lg bg-slate-900/75 border border-slate-800 px-3 py-2 flex items-center justify-between gap-3 text-xs">
+                <span className="font-semibold text-cyan-300 inline-flex items-center gap-1.5 shrink-0">
+                  <MessageSquareWarning className="w-3.5 h-3.5" /> Quarantined Chatter
+                </span>
+                <div className="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-cyan-400 transition-all"
+                    style={{ width: `${Math.min(100, chatter?.chatter_index ?? 0)}%` }}
+                  />
                 </div>
-              )}
+                <span className="font-bold tabular-nums text-slate-100 shrink-0">{chatter?.chatter_index ?? "—"}/100</span>
+              </div>
             </div>
           </div>
         }
@@ -432,34 +413,26 @@ export const DomesticIntelPage: React.FC<Props> = ({ onLocateOnMap, onNavigateHa
               </span>
             ),
           },
-          ...(IS_DEMO_MODE
-            ? []
-            : [
-                {
-                  id: "chatter",
-                  label: "Chatter Boards",
-                  badge: (
-                    <span className="px-1.5 py-0.5 rounded bg-slate-950/80 text-[10px] text-slate-300 tabular-nums">
-                      {chatter?.posts?.length ?? 0}
-                    </span>
-                  ),
-                },
-              ]),
-          ...(IS_DEMO_MODE
-            ? []
-            : [
-                {
-                  id: "local_watch",
-                  label: "Local & Campus",
-                  badge: (
-                    <span className="px-1.5 py-0.5 rounded bg-slate-950/80 text-[10px] text-slate-300 tabular-nums">
-                      {localAlertTotal}
-                    </span>
-                  ),
-                  dotColor: localCritCount > 0 ? ("rose" as const) : undefined,
-                  dotTitle: localCritCount > 0 ? `${localCritCount} critical local alert(s)` : undefined,
-                },
-              ]),
+          {
+            id: "chatter",
+            label: "Chatter Boards",
+            badge: (
+              <span className="px-1.5 py-0.5 rounded bg-slate-950/80 text-[10px] text-slate-300 tabular-nums">
+                {chatter?.posts?.length ?? 0}
+              </span>
+            ),
+          },
+          {
+            id: "local_watch",
+            label: "Local & Campus",
+            badge: (
+              <span className="px-1.5 py-0.5 rounded bg-slate-950/80 text-[10px] text-slate-300 tabular-nums">
+                {localAlertTotal}
+              </span>
+            ),
+            dotColor: localCritCount > 0 ? "rose" : undefined,
+            dotTitle: localCritCount > 0 ? `${localCritCount} critical local alert(s)` : undefined,
+          },
         ]}
         rightSlot={
           <div className="flex items-center gap-1">
@@ -534,7 +507,7 @@ export const DomesticIntelPage: React.FC<Props> = ({ onLocateOnMap, onNavigateHa
       )}
 
       {/* SECTION 4: LOCAL & CAMPUS BREAKING SAFETY WATCH */}
-      {!IS_DEMO_MODE && section === "local_watch" && (
+      {section === "local_watch" && (
       <div
         className={`rounded-xl border p-4 space-y-3 ${
           (localWatch?.active_critical_count ?? 0) > 0
@@ -1149,55 +1122,53 @@ export const DomesticIntelPage: React.FC<Props> = ({ onLocateOnMap, onNavigateHa
       {section === "directives" && (
         <div className="space-y-4">
           {/* Investigate Claim / Headline Bar */}
-          {!IS_DEMO_MODE && (
-            <div className="bg-[#0d1424] border border-slate-800 rounded-xl p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-white">
-                  <FileSearch className="w-4 h-4 text-cyan-400" />
-                  <span>Investigate Any Directive, Rumor, or Supply Warning (5-Box Provenance Dossier)</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const preset = "Why are governments recommending a 3-day supply of food and water?";
-                    setClaimQuery(preset);
-                    void handleAnalyzeClaim({ title: preset, source_tier: "user_query" });
-                  }}
-                  className="rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-semibold text-cyan-200 hover:bg-cyan-500/20"
-                >
-                  Preset: Why 3-day food &amp; water supply?
-                </button>
+          <div className="bg-[#0d1424] border border-slate-800 rounded-xl p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-white">
+                <FileSearch className="w-4 h-4 text-cyan-400" />
+                <span>Investigate Any Directive, Rumor, or Supply Warning (5-Box Provenance Dossier)</span>
               </div>
-
-              <div className="flex flex-wrap gap-2">
-                <input
-                  type="text"
-                  value={claimQuery}
-                  onChange={(e) => setClaimQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      void handleAnalyzeClaim({ title: claimQuery, source_tier: "user_query" });
-                    }
-                  }}
-                  placeholder='Paste a government directive or headline (e.g. "EU urges 72-hour survival kits")...'
-                  className="flex-1 min-w-[260px] rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-xs text-white placeholder-slate-500"
-                />
-                <button
-                  type="button"
-                  disabled={dossierBusy || !claimQuery.trim()}
-                  onClick={() => void handleAnalyzeClaim({ title: claimQuery, source_tier: "user_query" })}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
-                >
-                  {dossierBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileSearch className="w-3.5 h-3.5" />}
-                  Run 5-Box Dossier
-                </button>
-              </div>
-              {dossierErr && <div className="text-xs text-rose-300">{dossierErr}</div>}
+              <button
+                type="button"
+                onClick={() => {
+                  const preset = "Why are governments recommending a 3-day supply of food and water?";
+                  setClaimQuery(preset);
+                  void handleAnalyzeClaim({ title: preset, source_tier: "user_query" });
+                }}
+                className="rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-semibold text-cyan-200 hover:bg-cyan-500/20"
+              >
+                Preset: Why 3-day food &amp; water supply?
+              </button>
             </div>
-          )}
+
+            <div className="flex flex-wrap gap-2">
+              <input
+                type="text"
+                value={claimQuery}
+                onChange={(e) => setClaimQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    void handleAnalyzeClaim({ title: claimQuery, source_tier: "user_query" });
+                  }
+                }}
+                placeholder='Paste a government directive or headline (e.g. "EU urges 72-hour survival kits")...'
+                className="flex-1 min-w-[260px] rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-xs text-white placeholder-slate-500"
+              />
+              <button
+                type="button"
+                disabled={dossierBusy || !claimQuery.trim()}
+                onClick={() => void handleAnalyzeClaim({ title: claimQuery, source_tier: "user_query" })}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+              >
+                {dossierBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileSearch className="w-3.5 h-3.5" />}
+                Run 5-Box Dossier
+              </button>
+            </div>
+            {dossierErr && <div className="text-xs text-rose-300">{dossierErr}</div>}
+          </div>
 
           {/* Active 5-Box Dossier Result */}
-          {!IS_DEMO_MODE && dossier && (
+          {dossier && (
             <div className="bg-[#0d1424] border border-cyan-500/40 rounded-xl p-4 space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="space-y-1">
@@ -1331,23 +1302,21 @@ export const DomesticIntelPage: React.FC<Props> = ({ onLocateOnMap, onNavigateHa
                         Source <ExternalLink className="w-3 h-3" />
                       </a>
                     )}
-                    {!IS_DEMO_MODE && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void handleAnalyzeClaim({
-                            directive_id: d.id,
-                            title: d.title,
-                            url: d.url,
-                            source_tier: d.source_tier,
-                            summary: d.summary,
-                          })
-                        }
-                        className="rounded-md bg-cyan-500/15 border border-cyan-500/40 px-2.5 py-1 font-semibold text-cyan-200 hover:bg-cyan-500/25"
-                      >
-                        5-Box Dossier
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleAnalyzeClaim({
+                          directive_id: d.id,
+                          title: d.title,
+                          url: d.url,
+                          source_tier: d.source_tier,
+                          summary: d.summary,
+                        })
+                      }
+                      className="rounded-md bg-cyan-500/15 border border-cyan-500/40 px-2.5 py-1 font-semibold text-cyan-200 hover:bg-cyan-500/25"
+                    >
+                      5-Box Dossier
+                    </button>
                   </div>
                 </div>
               </div>
@@ -1362,7 +1331,7 @@ export const DomesticIntelPage: React.FC<Props> = ({ onLocateOnMap, onNavigateHa
       )}
 
       {/* SECTION 3: CHATTER VS REALITY BOARDS */}
-      {!IS_DEMO_MODE && section === "chatter" && chatter && (
+      {section === "chatter" && chatter && (
         <div className="space-y-4">
           {/* Topic Corroboration Matrix */}
           <div className="bg-[#0d1424] border border-slate-800 rounded-xl p-4 space-y-3">

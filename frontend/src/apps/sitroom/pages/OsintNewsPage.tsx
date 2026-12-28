@@ -13,7 +13,6 @@ import {
 } from "../api";
 import { FolderTabShell } from "../../../core/components/FolderTabBar";
 import { DeepReadModal } from "../../../core/components/DeepReadModal";
-import { IS_DEMO_MODE } from "../../../demo/isDemo";
 import { PinToCaseButton } from "../components/PinToCaseButton";
 import type { ClusterBriefResponse, LocalOsintTriageResponse, NewsResponse, SitRoomArticle } from "../types";
 import type { SitRoomRefreshHandle } from "../useSitRoomRefresh";
@@ -67,9 +66,7 @@ interface ArticleCluster {
 export const OsintNewsPage: React.FC<Props> = ({ activeTheater, onChangeTheater, onNavigateHash, refresh, initialSubTab }) => {
   const initialTheater = activeTheater && activeTheater !== "global" ? activeTheater : "all";
   const [theater, setTheater] = useState(initialTheater);
-  const [subTab, setSubTab] = useState<"wire" | "video">(
-    IS_DEMO_MODE ? "wire" : initialSubTab ?? "wire"
-  );
+  const [subTab, setSubTab] = useState<"wire" | "video">(initialSubTab ?? "wire");
 
   useEffect(() => {
     if (initialSubTab) {
@@ -237,15 +234,11 @@ export const OsintNewsPage: React.FC<Props> = ({ activeTheater, onChangeTheater,
             label: "OSINT & Wire Dispatches",
             icon: <Newspaper className="w-3.5 h-3.5" />,
           },
-          ...(IS_DEMO_MODE
-            ? []
-            : [
-                {
-                  id: "video",
-                  label: "Video Briefings",
-                  icon: <Youtube className="w-3.5 h-3.5 text-rose-400" />,
-                },
-              ]),
+          {
+            id: "video",
+            label: "Video Briefings",
+            icon: <Youtube className="w-3.5 h-3.5 text-rose-400" />,
+          },
         ]}
         rightSlot={
           <span className="text-[11px] text-slate-500 hidden sm:inline">
@@ -352,22 +345,19 @@ export const OsintNewsPage: React.FC<Props> = ({ activeTheater, onChangeTheater,
               Corroborated Only
             </button>
           )}
-          {!IS_DEMO_MODE && (
-            <button
-              type="button"
-              onClick={() => onNavigateHash?.("#/sitroom/desk?tab=settings")}
-              title="Manage RSS feeds in Situation Desk → Settings"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 text-xs font-medium transition"
-            >
-              <Rss className="w-3.5 h-3.5" />
-              Manage Feeds ({data?.feeds.length ?? 0})
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => onNavigateHash?.("#/sitroom/desk?tab=settings")}
+            title="Manage RSS feeds in Situation Desk → Settings"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 text-xs font-medium transition"
+          >
+            <Rss className="w-3.5 h-3.5" />
+            Manage Feeds ({data?.feeds.length ?? 0})
+          </button>
         </div>
       </div>
 
       {/* Local OSINT Triage Card */}
-      {!IS_DEMO_MODE && (
       <div className="bg-[#0d1424] border border-slate-800 rounded-xl p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
@@ -524,7 +514,6 @@ export const OsintNewsPage: React.FC<Props> = ({ activeTheater, onChangeTheater,
           </div>
         )}
       </div>
-      )}
 
       {/* Articles Feed */}
       <div className="bg-[#0d1424] border border-slate-800 rounded-xl divide-y divide-slate-800/70">
@@ -583,7 +572,7 @@ export const OsintNewsPage: React.FC<Props> = ({ activeTheater, onChangeTheater,
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                  {!IS_DEMO_MODE && similar.length > 0 && (
+                  {similar.length > 0 && (
                     <button
                       type="button"
                       disabled={isSynthBusy}
@@ -609,17 +598,15 @@ export const OsintNewsPage: React.FC<Props> = ({ activeTheater, onChangeTheater,
                       occurred_at: art.published_at || "",
                     }}
                   />
-                  {!IS_DEMO_MODE && (
-                    <button
-                      type="button"
-                      onClick={() => setDeepReadTarget({ url: art.link, title: art.title })}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-orange-500/10 hover:bg-orange-500/20 border border-orange-500/30 text-xs text-orange-300 transition"
-                      title="Extract clean article text via Firecrawl (cached locally)"
-                    >
-                      <Flame className="w-3.5 h-3.5" />
-                      Deep Read
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => setDeepReadTarget({ url: art.link, title: art.title })}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-orange-500/10 hover:bg-orange-500/20 border border-orange-500/30 text-xs text-orange-300 transition"
+                    title="Extract clean article text via Firecrawl (cached locally)"
+                  >
+                    <Flame className="w-3.5 h-3.5" />
+                    Deep Read
+                  </button>
                   <a
                     href={art.link}
                     target="_blank"

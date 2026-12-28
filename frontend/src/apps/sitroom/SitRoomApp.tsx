@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from "react";
-import { IS_DEMO_MODE } from "../../demo/isDemo";
 import type { AppShellProps } from "../../core/types";
 import { StandardAgentWorkspace } from "../../core/components/StandardAgentWorkspace";
 import { WatchAlertsBar } from "./components/WatchAlertsBar";
@@ -46,9 +45,13 @@ export const SitRoomApp: React.FC<AppShellProps> = ({ activeTab, hash, onNavigat
   const refresh = useSitRoomRefresh();
 
   useEffect(() => {
+    const [pathPart] = (hash || "").split("?");
+    const cleanPath = pathPart.trim().toLowerCase();
     const parsed = parseTheaterFromHash(hash);
     if (parsed !== "global") {
       setActiveTheater(parsed);
+    } else if (cleanPath === "#/sitroom/map") {
+      setActiveTheater("global");
     }
   }, [hash]);
 
@@ -104,15 +107,13 @@ export const SitRoomApp: React.FC<AppShellProps> = ({ activeTab, hash, onNavigat
 
   return (
     <>
-      {!IS_DEMO_MODE && (
-        <WatchAlertsBar
-          variant="topbar"
-          refreshRevision={refresh.revision}
-          onLocateOnMap={handleLocateOnMap}
-          onOpenSitRep={handleOpenSitRep}
-          onManageRules={() => onNavigateHash("#/sitroom/desk?tab=settings")}
-        />
-      )}
+      <WatchAlertsBar
+        variant="topbar"
+        refreshRevision={refresh.revision}
+        onLocateOnMap={handleLocateOnMap}
+        onOpenSitRep={handleOpenSitRep}
+        onManageRules={() => onNavigateHash("#/sitroom/desk?tab=settings")}
+      />
       <main
         className={
           activeTab === "sitroom_map"

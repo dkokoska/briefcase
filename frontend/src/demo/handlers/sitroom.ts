@@ -1,6 +1,8 @@
 import type {
   AcledConfigResponse,
   AcledMapPointsResponse,
+  AcledSyncResponse,
+  AcledUploadResponse,
   CaseAiBrief,
   CaseItemRecord,
   CaseSummary,
@@ -239,27 +241,21 @@ function buildInitialSitRoomState(): SitRoomDemoState {
     updates: [],
   };
 
-  const isPublicBriefcase = import.meta.env.VITE_BRIEFCASE_STANDALONE === "true";
-
   return {
     theaters,
     sites,
     global_brief,
-    watch_rules: isPublicBriefcase
-      ? []
-      : [
-          { id: 1, keyword: "semiconductor", theater: "indopacific", min_severity: "elevated", enabled: true, created_at: now },
-          { id: 2, keyword: "chokepoint", theater: "redsea", min_severity: "high", enabled: true, created_at: now },
-        ],
-    rss_feeds: isPublicBriefcase
-      ? []
-      : [
-          { id: 1, name: "Maritime Security Wire (Demo)", url: "https://example.com/rss", theater: "redsea", category: "maritime", enabled: true, created_at: now, last_status: "ok", last_item_count: 2 },
-          { id: 2, name: "Indo-Pacific Cable & Trade (Demo)", url: "https://example.com/rss2", theater: "indopacific", category: "infrastructure", enabled: true, created_at: now, last_status: "ok", last_item_count: 1 },
-        ],
-    cases: isPublicBriefcase ? [] : cases,
-    case_items: isPublicBriefcase ? [] : case_items,
-    case_briefs: isPublicBriefcase ? {} : case_briefs,
+    watch_rules: [
+      { id: 1, keyword: "semiconductor", theater: "indopacific", min_severity: "elevated", enabled: true, created_at: now },
+      { id: 2, keyword: "chokepoint", theater: "redsea", min_severity: "high", enabled: true, created_at: now },
+    ],
+    rss_feeds: [
+      { id: 1, name: "Maritime Security Wire (Demo)", url: "https://example.com/rss", theater: "redsea", category: "maritime", enabled: true, created_at: now, last_status: "ok", last_item_count: 2 },
+      { id: 2, name: "Indo-Pacific Cable & Trade (Demo)", url: "https://example.com/rss2", theater: "indopacific", category: "infrastructure", enabled: true, created_at: now, last_status: "ok", last_item_count: 1 },
+    ],
+    cases,
+    case_items,
+    case_briefs,
     local_config: {
       state_code: "MA",
       locations: ["Boston, MA", "Cambridge, MA"],
@@ -370,7 +366,7 @@ export function handleSitroomDemoRequest(req: DemoParsedRequest): unknown | unde
     snap && snap.global_brief
       ? {
           ...snap.global_brief,
-          updates: snap.global_brief.updates || [],
+          updates: st.global_brief.updates || snap.global_brief.updates || [],
         }
       : st.global_brief;
   const activeUpdatedAt = snap?.generated_at || nowIso();
@@ -421,7 +417,7 @@ export function handleSitroomDemoRequest(req: DemoParsedRequest): unknown | unde
 
   if (path === "/api/sitroom/flashpoints") {
     return {
-      alerts: activeTheaters.map((t) => ({
+      alerts: activeTheaters.slice(0, 3).map((t) => ({
         theater: t.id,
         name: t.name,
         short_name: t.short_name,
@@ -524,7 +520,7 @@ export function handleSitroomDemoRequest(req: DemoParsedRequest): unknown | unde
       events: events.filter((e) => e.theater === summary.id),
       articles: articles.filter((a) => a.theater === summary.id),
       prediction_markets: thMarkets,
-      sitrep: snap?.theater_sitreps?.[summary.id] || {
+      sitrep: {
         theater: summary.id,
         theater_name: summary.name,
         headline: `${summary.name}: Posture ${summary.alert_level}`,
@@ -726,8 +722,8 @@ export function handleSitroomDemoRequest(req: DemoParsedRequest): unknown | unde
         space_weather: snap.space_weather,
         outages: snap.outages || [],
         federal_register: snap.federal_register || [],
-        mil_air_total: snap.mil_air?.total ?? 0,
-        mil_air_by_theater: snap.mil_air?.by_theater ?? {},
+        mil_air_total: 0,
+        mil_air_by_theater: {},
         updated_at: activeUpdatedAt,
       } as TelemetryPulseResponse;
     }
@@ -772,9 +768,6 @@ export function handleSitroomDemoRequest(req: DemoParsedRequest): unknown | unde
   }
 
   if (path === "/api/sitroom/threat-crosscheck/overview" || path === "/api/sitroom/cross-check") {
-    if (snap?.threat_crosscheck) {
-      return snap.threat_crosscheck;
-    }
     return {
       global_check: buildTheaterCrossCheck(st, "global"),
       theaters: activeTheaters.map((t) => ({
@@ -793,30 +786,6 @@ export function handleSitroomDemoRequest(req: DemoParsedRequest): unknown | unde
 
   if (path === "/api/sitroom/threat-crosscheck") {
     const th = query.get("theater") || "global";
-    if (snap?.threat_crosscheck) {
-      if (th === "global") {
-        return snap.threat_crosscheck.global_check;
-      }
-      const match = snap.threat_crosscheck.theaters.find((x) => x.theater === th);
-      const summary = activeTheaters.find((x) => x.id === th);
-      if (match) {
-        return {
-          ...snap.threat_crosscheck.global_check,
-          theater: match.theater,
-          theater_name: summary?.name ?? match.theater,
-          media_score: match.media_score,
-          media_level: summary?.alert_level ?? match.calibrated_level,
-          external_consensus_score: match.external_consensus_score,
-          calibrated_score: match.calibrated_score,
-          calibrated_level: match.calibrated_level,
-          spread: match.spread,
-          verdict: match.verdict,
-          verdict_label: match.verdict_label,
-          verdict_summary: `${summary?.name ?? match.theater}: ${match.verdict_label} (media ${match.media_score} vs. calibrated ${match.calibrated_score}).`,
-          updated_at: snap.threat_crosscheck.updated_at || activeUpdatedAt,
-        } as ThreatCrossCheckResponse;
-      }
-    }
     return buildTheaterCrossCheck(st, th);
   }
 
@@ -920,18 +889,6 @@ export function handleSitroomDemoRequest(req: DemoParsedRequest): unknown | unde
   }
 
   if (path === "/api/sitroom/telemetry/hazards" || path === "/api/sitroom/physical-hazards") {
-    if (snap) {
-      const hz = snap.hazards || [];
-      return {
-        hazards: hz,
-        total: hz.length,
-        earthquake_count: hz.filter((h) => h.kind === "earthquake").length,
-        eonet_count: hz.filter((h) => h.kind !== "earthquake").length,
-        fab_zone_alerts: hz.filter((h) => h.fab_zone_risk),
-        degraded: false,
-        updated_at: activeUpdatedAt,
-      } as PhysicalHazardsResponse;
-    }
     return {
       hazards: [
         { id: "eq-1", kind: "earthquake", title: "M4.8 Offshore Kuril Islands", category: "Seismic", severity: "moderate", magnitude: 4.8, depth_km: 35, lat: 46.2, lon: 151.1, tsunami: false, fab_zone_risk: false, theater: "indopacific", occurred_at: nowIso(), url: "https://earthquake.usgs.gov" },
@@ -945,52 +902,9 @@ export function handleSitroomDemoRequest(req: DemoParsedRequest): unknown | unde
       updated_at: nowIso(),
     } as PhysicalHazardsResponse;
   }
-  if (path === "/api/sitroom/telemetry/outages" || path === "/api/sitroom/outages") {
-    if (snap) {
-      const alerts = snap.outages || [];
-      const by_theater: Record<string, number> = {};
-      for (const a of alerts) {
-        const k = a.theater || "global";
-        by_theater[k] = (by_theater[k] || 0) + 1;
-      }
-      return {
-        alerts,
-        total_active: alerts.length,
-        by_theater,
-        degraded: false,
-        updated_at: activeUpdatedAt,
-      } as InternetOutagesResponse;
-    }
-    return { alerts: [], total_active: 0, by_theater: {}, degraded: false, updated_at: nowIso() } as InternetOutagesResponse;
-  }
-  if (path === "/api/sitroom/telemetry/federal-register" || path === "/api/sitroom/federal-register") {
-    if (snap) {
-      const documents = snap.federal_register || [];
-      return {
-        documents,
-        total: documents.length,
-        degraded: false,
-        updated_at: activeUpdatedAt,
-      } as FederalRegisterResponse;
-    }
-    return { documents: [], total: 0, degraded: false, updated_at: nowIso() } as FederalRegisterResponse;
-  }
+  if (path === "/api/sitroom/telemetry/outages" || path === "/api/sitroom/outages") return { alerts: [], total_active: 0, by_theater: {}, degraded: false, updated_at: nowIso() } as InternetOutagesResponse;
+  if (path === "/api/sitroom/telemetry/federal-register" || path === "/api/sitroom/federal-register") return { documents: [], total: 0, degraded: false, updated_at: nowIso() } as FederalRegisterResponse;
   if (path === "/api/sitroom/telemetry/mil-air" || path === "/api/sitroom/mil-air") {
-    if (snap) {
-      return (
-        snap.mil_air || {
-          aircraft: [],
-          total: 0,
-          by_theater: {},
-          by_role: {},
-          gps_jamming_zones: [],
-          gps_degraded_count: 0,
-          degraded: false,
-          rate_limited: false,
-          updated_at: activeUpdatedAt,
-        }
-      ) as MilAirResponse;
-    }
     return {
       aircraft: [
         { hex: "ae1001", callsign: "ESCORT11", reg: "DEMO-01", aircraft_type: "P-8A", role: "patrol", lat: 15.6, lon: 41.2, alt_ft: 24000, speed_kt: 390, heading: 145, squawk: "4412", on_ground: false, theater: "redsea", nac_p: 5, gps_degraded: true },
@@ -1012,16 +926,6 @@ export function handleSitroomDemoRequest(req: DemoParsedRequest): unknown | unde
     } as MilAirResponse;
   }
   if (path === "/api/sitroom/convergence") {
-    if (snap) {
-      return (
-        snap.convergence || {
-          alerts: [],
-          baselines_tracked: 0,
-          streams_evaluated: 0,
-          updated_at: activeUpdatedAt,
-        }
-      ) as ConvergenceResponse;
-    }
     return {
       alerts: [
         {
@@ -1190,6 +1094,26 @@ export function handleSitroomDemoRequest(req: DemoParsedRequest): unknown | unde
   }
   if (path === "/api/sitroom/domestic/acled-config" || path === "/api/sitroom/acled/status" || path === "/api/sitroom/acled/config") return { configured: false, auth_mode: "none", email_masked: "", has_password: false, has_api_key: false, regions: [], auto_sync_enabled: false, row_count: 0, region_counts: {}, available_regions: [] } as AcledConfigResponse;
   if (path === "/api/sitroom/acled/map-points" || path === "/api/sitroom/acled/points") return { theater: query.get("theater") || "global", weeks: Number(query.get("weeks") || 4), total_events: 0, total_fatalities: 0, points: [] } as AcledMapPointsResponse;
+  if (path === "/api/sitroom/acled/sync" && method === "POST") {
+    return {
+      status: "demo",
+      message: "Demo mode uses bundled sample data — configure ACLED on a local Credenza server to sync live conflict datasets.",
+      imported_rows: 0,
+      latest_week: null,
+      cooldown_until: null,
+      regions: [],
+    } as AcledSyncResponse;
+  }
+  if (path === "/api/sitroom/acled/upload" && method === "POST") {
+    return {
+      imported_rows: 0,
+      weeks_covered: 0,
+      latest_week: null,
+      countries_count: 0,
+      filename: "demo-upload.csv",
+      dataset_slug: "manual_upload",
+    } as AcledUploadResponse;
+  }
   if (path === "/api/sitroom/travel-advisory") return { destination: query.get("destination") || "", matched: false, gdacs_alerts: [], severity: "normal" } as TravelAdvisoryResponse;
   if (path === "/api/sitroom/local-triage" || path === "/api/sitroom/local-osint-triage") {
     if (method === "POST") {

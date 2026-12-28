@@ -16,7 +16,6 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import { IS_DEMO_MODE } from "../../../demo/isDemo";
 import { THEATER_LABELS, formatRelativeTime, severityBadgeStyle, sitroomApi } from "../api";
 import { invalidateCasesCache } from "../components/PinToCaseButton";
 import {
@@ -135,6 +134,20 @@ export const DossiersPage: React.FC<Props> = ({ onLocateOnMap }) => {
       setDetail(null);
     }
   }, [selectedId, loadDetail]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const qIdx = window.location.hash.indexOf("?");
+      if (qIdx === -1) return;
+      const raw = new URLSearchParams(window.location.hash.slice(qIdx + 1)).get("case");
+      const parsed = raw ? Number(raw) : NaN;
+      if (Number.isFinite(parsed) && parsed > 0) {
+        setSelectedId((prev) => (prev === parsed ? prev : parsed));
+      }
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
 
   useEffect(() => {
     const onChanged = () => {
@@ -283,16 +296,9 @@ export const DossiersPage: React.FC<Props> = ({ onLocateOnMap }) => {
       {/* Left Pane: Cases List */}
       <div className="lg:col-span-4 bg-[#0d1424] border border-slate-800 rounded-xl p-3.5 space-y-3 h-fit">
         <div className="flex items-center justify-between gap-2">
-          <div>
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-200">
-              <FolderOpen className="w-4 h-4 text-rose-400" />
-              Investigation Cases ({cases.length})
-            </div>
-            {IS_DEMO_MODE && (
-              <div className="text-[10px] text-slate-500 mt-0.5">
-                Browser-local scratchpad (saved in this browser)
-              </div>
-            )}
+          <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-200">
+            <FolderOpen className="w-4 h-4 text-rose-400" />
+            Investigation Cases ({cases.length})
           </div>
           <button
             type="button"
@@ -514,7 +520,6 @@ export const DossiersPage: React.FC<Props> = ({ onLocateOnMap }) => {
             </div>
 
             {/* AI Dossier Brief */}
-            {(!IS_DEMO_MODE || detail.ai_brief) && (
             <div className="bg-[#0d1424] border border-emerald-500/25 rounded-xl p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="inline-flex items-center gap-2">
@@ -528,17 +533,15 @@ export const DossiersPage: React.FC<Props> = ({ onLocateOnMap }) => {
                     </span>
                   )}
                 </div>
-                {!IS_DEMO_MODE && (
-                  <button
-                    type="button"
-                    disabled={synthesizing}
-                    onClick={() => void handleSynthesize(Boolean(detail.ai_brief))}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-xs font-semibold text-emerald-200 disabled:opacity-50"
-                  >
-                    {synthesizing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : detail.ai_brief ? <RefreshCw className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
-                    {synthesizing ? "Synthesizing..." : detail.ai_brief ? "Refresh Brief" : "Synthesize Dossier"}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  disabled={synthesizing}
+                  onClick={() => void handleSynthesize(Boolean(detail.ai_brief))}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-xs font-semibold text-emerald-200 disabled:opacity-50"
+                >
+                  {synthesizing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : detail.ai_brief ? <RefreshCw className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
+                  {synthesizing ? "Synthesizing..." : detail.ai_brief ? "Refresh Brief" : "Synthesize Dossier"}
+                </button>
               </div>
 
               {detail.ai_brief ? (
@@ -585,7 +588,6 @@ export const DossiersPage: React.FC<Props> = ({ onLocateOnMap }) => {
                 </div>
               )}
             </div>
-            )}
 
             {/* Pinned Evidence */}
             <div className="bg-[#0d1424] border border-slate-800 rounded-xl p-4 space-y-3">

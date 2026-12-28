@@ -12,7 +12,6 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { IS_DEMO_MODE } from "../../../demo/isDemo";
 import { THEATER_LABELS, sitroomApi } from "../api";
 import type { CaseSummary, SitRoomArticle, TheaterSummary } from "../types";
 
@@ -59,8 +58,8 @@ export const BriefcaseQuickJumpModal: React.FC<Props> = ({ open, onClose, onNavi
     window.setTimeout(() => inputRef.current?.focus(), 20);
     Promise.all([
       sitroomApi.getTheaters(false).catch(() => []),
-      IS_DEMO_MODE ? Promise.resolve([]) : sitroomApi.listCases("all").catch(() => []),
-      IS_DEMO_MODE ? Promise.resolve({ articles: [] }) : sitroomApi.getNews({ theater: "global" }).catch(() => ({ articles: [] })),
+      sitroomApi.listCases("all").catch(() => []),
+      sitroomApi.getNews({ theater: "global" }).catch(() => ({ articles: [] })),
     ]).then(([th, cs, nw]) => {
       setTheaters(Array.isArray(th) ? th : []);
       setCases(Array.isArray(cs) ? cs : []);
@@ -69,10 +68,7 @@ export const BriefcaseQuickJumpModal: React.FC<Props> = ({ open, onClose, onNavi
   }, [open]);
 
   const items = useMemo<JumpItem[]>(() => {
-    const publicHiddenIds = new Set(["nav-news", "nav-video", "nav-agent", "nav-system"]);
-    const out: JumpItem[] = IS_DEMO_MODE
-      ? STATIC_NAV.filter((it) => !publicHiddenIds.has(it.id))
-      : [...STATIC_NAV];
+    const out: JumpItem[] = [...STATIC_NAV];
     for (const t of theaters) {
       out.push({
         id: `th-${t.id}`,
@@ -99,9 +95,7 @@ export const BriefcaseQuickJumpModal: React.FC<Props> = ({ open, onClose, onNavi
         group: "Dispatches",
         title: a.title,
         subtitle: `${a.publisher} · ${THEATER_LABELS[a.theater] || a.theater} · ${a.severity}`,
-        hash: IS_DEMO_MODE
-          ? `#/sitroom/theaters?theater=${encodeURIComponent(a.theater || "global")}`
-          : `#/sitroom/news?theater=${encodeURIComponent(a.theater || "global")}`,
+        hash: `#/sitroom/news?theater=${encodeURIComponent(a.theater || "global")}`,
         icon: <Newspaper className="w-3.5 h-3.5 text-slate-400" />,
       });
     }

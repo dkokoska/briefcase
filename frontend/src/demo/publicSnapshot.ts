@@ -1,20 +1,16 @@
 import type {
   CivilDirectiveItem,
-  ConvergenceResponse,
   DomesticGroundTruthPayload,
   FederalRegisterDoc,
   GlobalBriefResponse,
   InternetOutageAlert,
   MarketProxyQuote,
-  MilAirResponse,
   PhysicalHazardItem,
   PredictionMarketItem,
-  SitRepResponse,
   SitRoomArticle,
   SpaceWeatherStatus,
   StrategicSite,
   TheaterSummary,
-  ThreatCrossCheckOverviewResponse,
 } from "../apps/sitroom/types";
 
 export interface PublicBriefcaseSnapshot {
@@ -24,10 +20,6 @@ export interface PublicBriefcaseSnapshot {
   theaters: TheaterSummary[];
   sites: StrategicSite[];
   global_brief: GlobalBriefResponse;
-  theater_sitreps?: Record<string, SitRepResponse>;
-  convergence?: ConvergenceResponse | null;
-  threat_crosscheck?: ThreatCrossCheckOverviewResponse | null;
-  mil_air?: MilAirResponse | null;
   articles: SitRoomArticle[];
   hazards: PhysicalHazardItem[];
   space_weather: SpaceWeatherStatus;
@@ -102,19 +94,13 @@ export function formatSnapshotAge(iso?: string | null): string {
   return `${diffDay}d ago`;
 }
 
-export const PUBLIC_SNAPSHOT_REFRESH_EVENT = "briefcase:snapshot-refreshed";
-
-async function fetchCandidateSnapshot(
-  url: string,
-  bypassCache = false
-): Promise<PublicBriefcaseSnapshot | null> {
+async function fetchCandidateSnapshot(url: string): Promise<PublicBriefcaseSnapshot | null> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 3500);
+  const timer = setTimeout(() => controller.abort(), 2500);
   try {
     const resp = await fetch(url, {
       method: "GET",
       headers: { Accept: "application/json" },
-      cache: bypassCache ? "no-cache" : "default",
       signal: controller.signal,
     });
     if (!resp.ok) return null;
@@ -157,20 +143,4 @@ export function ensurePublicBriefcaseSnapshotLoaded(): Promise<PublicBriefcaseSn
   })();
 
   return loadPromise;
-}
-
-export async function refreshPublicBriefcaseSnapshot(): Promise<PublicBriefcaseSnapshot | null> {
-  if (typeof window === "undefined" || typeof fetch === "undefined") {
-    return cachedSnapshot;
-  }
-  for (const url of SNAPSHOT_URLS) {
-    const snap = await fetchCandidateSnapshot(url, true);
-    if (snap) {
-      cachedSnapshot = snap;
-      notifyListeners();
-      window.dispatchEvent(new CustomEvent(PUBLIC_SNAPSHOT_REFRESH_EVENT, { detail: snap }));
-      return snap;
-    }
-  }
-  return cachedSnapshot;
 }

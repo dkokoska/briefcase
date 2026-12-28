@@ -3,12 +3,10 @@ import {
   Bot,
   Crosshair,
   Globe2,
-  Info,
   Keyboard,
   Lock,
   Menu,
   Newspaper,
-  Palette,
   PanelLeftClose,
   PanelLeftOpen,
   Radar,
@@ -18,14 +16,13 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { BriefcaseAboutModal } from "./apps/sitroom/components/BriefcaseAboutModal";
 import { BriefcaseQuickJumpModal } from "./apps/sitroom/components/BriefcaseQuickJumpModal";
 import { BriefcaseShortcutsModal } from "./apps/sitroom/components/BriefcaseShortcutsModal";
 import { coreApi } from "./core/api";
 import { MetisGlobalWidget } from "./core/components/MetisGlobalWidget";
 import { SurfaceZoomHud, useSurfaceZoom } from "./core/hooks/useSurfaceZoom";
 import { SystemSettingsPage, type SystemSettingsPageHandle } from "./core/pages/SystemSettingsPage";
-import { CREDENZA_THEMES, normalizeCredenzaTheme, type CredenzaThemeId } from "./core/themes";
+import { normalizeCredenzaTheme, type CredenzaThemeId } from "./core/themes";
 import type { SystemSettingsResponse } from "./core/types";
 import { DemoBanner } from "./demo/DemoBanner";
 import { IS_DEMO_MODE } from "./demo/isDemo";
@@ -124,7 +121,6 @@ function isEditableTarget(target: EventTarget | null): boolean {
 }
 
 export function BriefcaseStandaloneApp() {
-  const isPublicIntelBriefs = IS_DEMO_MODE;
   const [hash, setHash] = useState<string>(() => window.location.hash || "#/sitroom/map");
   const [uiTheme, setUiTheme] = useState<CredenzaThemeId>(() => readStoredBriefcaseTheme());
   const [previewTheme, setPreviewTheme] = useState<CredenzaThemeId | null>(null);
@@ -138,8 +134,6 @@ export function BriefcaseStandaloneApp() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [quickJumpOpen, setQuickJumpOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [aboutOpen, setAboutOpen] = useState(false);
-  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [accessLocked, setAccessLocked] = useState(false);
   const [accessTokenInput, setAccessTokenInput] = useState("");
   const [accessError, setAccessError] = useState<string | null>(null);
@@ -155,48 +149,21 @@ export function BriefcaseStandaloneApp() {
   });
   const zoomState = useSurfaceZoom("briefcase");
 
-  const route = useMemo(() => {
-    const parsed = matchBriefcaseHash(hash);
-    if (
-      isPublicIntelBriefs &&
-      (parsed.isSystem || parsed.tab === "sitroom_agent" || parsed.tab === "sitroom_news")
-    ) {
-      return { isSystem: false, tab: "sitroom_map" };
-    }
-    return parsed;
-  }, [hash, isPublicIntelBriefs]);
+  const route = useMemo(() => matchBriefcaseHash(hash), [hash]);
   const activeTheme = previewTheme ?? uiTheme;
-  const visibleNavItems = useMemo(
-    () =>
-      isPublicIntelBriefs
-        ? BRIEFCASE_NAV_ITEMS.filter(
-            (item) => item.id !== "sitroom_agent" && item.id !== "sitroom_news"
-          )
-        : BRIEFCASE_NAV_ITEMS,
-    [isPublicIntelBriefs]
-  );
 
-  const handleNavigateHash = useCallback(
-    (nextHash: string) => {
-      const requested = nextHash || "#/sitroom/map";
-      const parsed = matchBriefcaseHash(requested);
-      const target =
-        isPublicIntelBriefs &&
-        (parsed.isSystem || parsed.tab === "sitroom_agent" || parsed.tab === "sitroom_news")
-          ? "#/sitroom/map"
-          : requested;
-      if (window.location.hash !== target) {
-        window.location.hash = target;
-      } else {
-        setHash(target);
-      }
-      if (!matchBriefcaseHash(target).isSystem) {
-        setLastNonSystemHash(target);
-      }
-      setMobileOpen(false);
-    },
-    [isPublicIntelBriefs]
-  );
+  const handleNavigateHash = useCallback((nextHash: string) => {
+    const target = nextHash || "#/sitroom/map";
+    if (window.location.hash !== target) {
+      window.location.hash = target;
+    } else {
+      setHash(target);
+    }
+    if (!matchBriefcaseHash(target).isSystem) {
+      setLastNonSystemHash(target);
+    }
+    setMobileOpen(false);
+  }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-credenza-theme", activeTheme);
@@ -231,7 +198,7 @@ export function BriefcaseStandaloneApp() {
   }, []);
 
   useEffect(() => {
-    if (accessLocked || isPublicIntelBriefs) return;
+    if (accessLocked) return;
     coreApi
       .getSystemSettings()
       .then((res) => {
@@ -244,17 +211,13 @@ export function BriefcaseStandaloneApp() {
       .catch(() => {
         // non-fatal
       });
-  }, [accessLocked, isPublicIntelBriefs]);
+  }, [accessLocked]);
 
   useEffect(() => {
-    if (isPublicIntelBriefs) {
-      document.title = "IntelBriefs — Live Global OSINT & Intelligence Terminal";
-      return;
-    }
     document.title = route.isSystem
       ? "Briefcase — System Settings"
       : "Briefcase — Global Intelligence & OSINT Terminal";
-  }, [route.isSystem, isPublicIntelBriefs]);
+  }, [route.isSystem]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -288,10 +251,7 @@ export function BriefcaseStandaloneApp() {
           chordPrefixRef.current.timer = null;
         }
         const dest = CHORD_ROUTES[low];
-        if (
-          dest &&
-          !(isPublicIntelBriefs && (low === "w" || low === "s" || low === "n" || low === "v"))
-        ) {
+        if (dest) {
           e.preventDefault();
           handleNavigateHash(dest);
         }
@@ -312,7 +272,7 @@ export function BriefcaseStandaloneApp() {
         window.clearTimeout(chordPrefixRef.current.timer);
       }
     };
-  }, [accessLocked, handleNavigateHash, isPublicIntelBriefs]);
+  }, [accessLocked, handleNavigateHash]);
 
   const handleUnlockAccess = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -437,20 +397,12 @@ export function BriefcaseStandaloneApp() {
           {!compact && (
             <div className="min-w-0">
               <div className="text-sm font-extrabold tracking-tight text-slate-100 leading-none flex items-center gap-1.5">
-                {isPublicIntelBriefs ? "IntelBriefs" : "Briefcase"}
-                <span
-                  className={`text-[9px] font-mono font-semibold px-1.5 py-0.5 rounded border ${
-                    isPublicIntelBriefs
-                      ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/35"
-                      : "bg-rose-500/15 text-rose-300 border-rose-400/35"
-                  }`}
-                >
-                  {isPublicIntelBriefs ? "LIVE OSINT" : "STANDALONE"}
+                Briefcase
+                <span className="text-[9px] font-mono font-semibold px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-400/35">
+                  STANDALONE
                 </span>
               </div>
-              <div className="text-[10px] text-slate-400 truncate mt-1">
-                {isPublicIntelBriefs ? "Powered by Briefcase" : "OSINT & Intel Terminal"}
-              </div>
+              <div className="text-[10px] text-slate-400 truncate mt-1">OSINT &amp; Intel Terminal</div>
             </div>
           )}
         </button>
@@ -482,15 +434,13 @@ export function BriefcaseStandaloneApp() {
       )}
 
       <nav className="flex-1 overflow-y-auto px-2 py-2.5 space-y-0.5" aria-label="Briefcase navigation">
-        {visibleNavItems.map((item) => {
+        {BRIEFCASE_NAV_ITEMS.map((item) => {
           const active = isNavActive(item.id);
-          const sectionLabel =
-            item.section === "Briefcase" && isPublicIntelBriefs ? "IntelBriefs" : item.section;
           return (
             <React.Fragment key={item.id}>
-              {sectionLabel && !compact && (
+              {item.section && !compact && (
                 <div className="px-2.5 pt-3 pb-1 first:pt-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  {sectionLabel}
+                  {item.section}
                 </div>
               )}
               <button
@@ -512,88 +462,35 @@ export function BriefcaseStandaloneApp() {
       </nav>
 
       <div className="border-t border-slate-800/80 p-2 space-y-1">
-        {isPublicIntelBriefs ? (
-          <>
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setThemeMenuOpen((v) => !v)}
-                className={`w-full flex items-center ${compact ? "justify-center px-2" : "px-2.5 gap-2.5"} py-2 rounded-lg text-[13px] font-medium text-slate-300 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent transition`}
-                title="Switch UI Theme"
-              >
-                <Palette className="w-4 h-4 shrink-0 text-cyan-400" />
-                {!compact && <span className="truncate">Theme</span>}
-              </button>
-              {themeMenuOpen && (
-                <div className="absolute bottom-full left-0 mb-1.5 z-40 w-56 max-h-64 overflow-y-auto rounded-xl border border-slate-700 bg-[#0d1424] p-1.5 shadow-2xl">
-                  {CREDENZA_THEMES.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => {
-                        setUiTheme(t.id);
-                        writeStoredBriefcaseTheme(t.id);
-                        setThemeMenuOpen(false);
-                      }}
-                      className={`w-full flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition ${
-                        uiTheme === t.id
-                          ? "bg-cyan-500/15 text-cyan-200 border border-cyan-500/35"
-                          : "text-slate-300 hover:bg-slate-800 border border-transparent"
-                      }`}
-                    >
-                      <span className={`h-3.5 w-3.5 rounded-sm shrink-0 ${t.swatchCls}`} />
-                      <span className="truncate">{t.name}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setAboutOpen(true);
-                setMobileOpen(false);
-              }}
-              className={`w-full flex items-center ${compact ? "justify-center px-2" : "px-2.5 gap-2.5"} py-2 rounded-lg text-[13px] font-medium text-slate-300 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent transition`}
-              title="About IntelBriefs & Self-Host Briefcase"
-            >
-              <Info className="w-4 h-4 shrink-0 text-emerald-400" />
-              {!compact && <span className="truncate">About &amp; Self-Host</span>}
-            </button>
-          </>
-        ) : (
-          <>
-            <button
-              type="button"
-              onClick={() => {
-                window.dispatchEvent(new CustomEvent("metis:toggle-drawer"));
-                setMobileOpen(false);
-              }}
-              className="w-full flex items-center justify-center md:justify-start px-2.5 gap-2.5 py-2 rounded-lg text-[13px] font-medium text-slate-300 hover:text-violet-200 hover:bg-violet-500/10 border border-transparent hover:border-violet-500/25 transition"
-              title="Open Metis Assistant"
-            >
-              <Sparkles className="w-4 h-4 text-violet-400 shrink-0" />
-              {!compact && <span className="truncate">Metis Assistant</span>}
-            </button>
-            <button
-              type="button"
-              onClick={() => handleNavigateHash("#/system")}
-              className={`w-full flex items-center ${compact ? "justify-center px-2" : "px-2.5 gap-2.5"} py-2 rounded-lg text-[13px] font-medium transition ${
-                route.isSystem
-                  ? "bg-rose-500/15 text-rose-200 border border-rose-500/35"
-                  : "text-slate-300 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent"
-              }`}
-              title="System Settings"
-            >
-              <Wrench className="w-4 h-4 shrink-0 text-slate-400" />
-              {!compact && <span className="truncate">System Settings</span>}
-            </button>
-          </>
-        )}
+        <button
+          type="button"
+          onClick={() => {
+            window.dispatchEvent(new CustomEvent("metis:toggle-drawer"));
+            setMobileOpen(false);
+          }}
+          className="w-full flex items-center justify-center md:justify-start px-2.5 gap-2.5 py-2 rounded-lg text-[13px] font-medium text-slate-300 hover:text-violet-200 hover:bg-violet-500/10 border border-transparent hover:border-violet-500/25 transition"
+          title="Open Metis Assistant"
+        >
+          <Sparkles className="w-4 h-4 text-violet-400 shrink-0" />
+          {!compact && <span className="truncate">Metis Assistant</span>}
+        </button>
+        <button
+          type="button"
+          onClick={() => handleNavigateHash("#/system")}
+          className={`w-full flex items-center ${compact ? "justify-center px-2" : "px-2.5 gap-2.5"} py-2 rounded-lg text-[13px] font-medium transition ${
+            route.isSystem
+              ? "bg-rose-500/15 text-rose-200 border border-rose-500/35"
+              : "text-slate-300 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent"
+          }`}
+          title="System Settings"
+        >
+          <Wrench className="w-4 h-4 shrink-0 text-slate-400" />
+          {!compact && <span className="truncate">System Settings</span>}
+        </button>
         {!compact && (
           <div className="px-2.5 pt-1 flex items-center justify-between text-[10px] font-mono text-slate-500">
             <div className="flex items-center gap-1.5">
-              <span>{typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "v1.2.0"}</span>
+              <span>{typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "v1.1.0"}</span>
               <button
                 type="button"
                 onClick={() => setQuickJumpOpen(true)}
@@ -615,7 +512,7 @@ export function BriefcaseStandaloneApp() {
             </div>
             <span className="inline-flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              {isPublicIntelBriefs ? "LIVE" : ":8086"}
+              :8086
             </span>
           </div>
         )}
@@ -642,12 +539,10 @@ export function BriefcaseStandaloneApp() {
         >
           <img
             src="./briefcase-favicon.svg?v=1"
-            alt={isPublicIntelBriefs ? "IntelBriefs" : "Briefcase"}
+            alt="Briefcase"
             className="w-5 h-5 rounded-md shrink-0"
           />
-          <span className="text-sm font-extrabold tracking-tight text-slate-100">
-            {isPublicIntelBriefs ? "IntelBriefs" : "Briefcase"}
-          </span>
+          <span className="text-sm font-extrabold tracking-tight text-slate-100">Briefcase</span>
         </button>
         <div className="flex items-center gap-1">
           <button
@@ -658,25 +553,14 @@ export function BriefcaseStandaloneApp() {
           >
             <Search className="w-4 h-4" />
           </button>
-          {isPublicIntelBriefs ? (
-            <button
-              type="button"
-              onClick={() => setAboutOpen(true)}
-              className="p-1.5 rounded-lg text-slate-300 hover:text-emerald-300 hover:bg-slate-800/80 transition"
-              aria-label="About and Self-Host"
-            >
-              <Info className="w-4 h-4" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => handleNavigateHash("#/system")}
-              className="p-1.5 rounded-lg text-slate-300 hover:text-rose-300 hover:bg-slate-800/80 transition"
-              aria-label="System Settings"
-            >
-              <Wrench className="w-4 h-4" />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => handleNavigateHash("#/system")}
+            className="p-1.5 rounded-lg text-slate-300 hover:text-rose-300 hover:bg-slate-800/80 transition"
+            aria-label="System Settings"
+          >
+            <Wrench className="w-4 h-4" />
+          </button>
         </div>
       </div>
 
@@ -709,13 +593,8 @@ export function BriefcaseStandaloneApp() {
 
       {/* Main workspace */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-y-auto pb-16 md:pb-0">
-        {IS_DEMO_MODE && (
-          <DemoBanner
-            onNavigateHash={handleNavigateHash}
-            onOpenAbout={() => setAboutOpen(true)}
-          />
-        )}
-        {route.isSystem && !isPublicIntelBriefs ? (
+        {IS_DEMO_MODE && <DemoBanner onNavigateHash={handleNavigateHash} />}
+        {route.isSystem ? (
           <main className="flex-1 p-4 lg:p-6 max-w-[1400px] w-full mx-auto">
             <SystemSettingsPage
               ref={settingsRef}
@@ -729,7 +608,7 @@ export function BriefcaseStandaloneApp() {
           <Suspense
             fallback={
               <div className="flex-1 flex items-center justify-center p-10 text-sm text-slate-400">
-                Loading {isPublicIntelBriefs ? "IntelBriefs" : "Briefcase"}…
+                Loading Briefcase…
               </div>
             }
           >
@@ -740,33 +619,6 @@ export function BriefcaseStandaloneApp() {
             />
           </Suspense>
         )}
-        {isPublicIntelBriefs && (
-          <footer className="mt-auto shrink-0 border-t border-slate-800/80 px-4 py-3 text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-2">
-            <span>
-              IntelBriefs.com · Powered by open-source Briefcase ({typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "v1.2.0"}) · Public feeds only, always verify against primary sources.
-            </span>
-            <div className="flex flex-wrap items-center gap-4">
-              <a href="https://cogworks.live" target="_blank" rel="noopener noreferrer" className="hover:text-slate-200 transition-colors">
-                CogWorks
-              </a>
-              <a href="https://mollab.org" target="_blank" rel="noopener noreferrer" className="hover:text-slate-200 transition-colors">
-                MolLab
-              </a>
-              <a href="https://intelbriefs.com" className="hover:text-slate-200 transition-colors">
-                IntelBriefs
-              </a>
-              <a href="https://alphasportal.com" target="_blank" rel="noopener noreferrer" className="hover:text-slate-200 transition-colors">
-                AlphasPortal
-              </a>
-              <a href="https://thedude.page" target="_blank" rel="noopener noreferrer" className="hover:text-slate-200 transition-colors">
-                The Dude Page
-              </a>
-              <a href="https://github.com/dkokoska/briefcase" target="_blank" rel="noopener noreferrer" className="hover:text-slate-200 transition-colors">
-                GitHub
-              </a>
-            </div>
-          </footer>
-        )}
       </div>
 
       {/* Mobile bottom nav */}
@@ -775,22 +627,14 @@ export function BriefcaseStandaloneApp() {
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
         className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0d1424]/95 backdrop-blur-md border-t border-slate-800/90"
       >
-        <div className={`grid ${isPublicIntelBriefs ? "grid-cols-4" : "grid-cols-5"} h-14`}>
-          {(isPublicIntelBriefs
-            ? [
-                { id: "sitroom_map", label: "Map", hash: "#/sitroom/map", icon: <Globe2 className="w-[18px] h-[18px]" /> },
-                { id: "sitroom_desk", label: "Desk", hash: "#/sitroom/desk", icon: <Radar className="w-[18px] h-[18px]" /> },
-                { id: "sitroom_theaters", label: "Theaters", hash: "#/sitroom/theaters", icon: <Crosshair className="w-[18px] h-[18px]" /> },
-                { id: "sitroom_domestic", label: "Homeland", hash: "#/sitroom/domestic", icon: <ShieldAlert className="w-[18px] h-[18px]" /> },
-              ]
-            : [
-                { id: "sitroom_map", label: "Map", hash: "#/sitroom/map", icon: <Globe2 className="w-[18px] h-[18px]" /> },
-                { id: "sitroom_desk", label: "Desk", hash: "#/sitroom/desk", icon: <Radar className="w-[18px] h-[18px]" /> },
-                { id: "sitroom_theaters", label: "Theaters", hash: "#/sitroom/theaters", icon: <Crosshair className="w-[18px] h-[18px]" /> },
-                { id: "sitroom_news", label: "OSINT", hash: "#/sitroom/news", icon: <Newspaper className="w-[18px] h-[18px]" /> },
-                { id: "sitroom_agent", label: "Whisper", hash: "#/sitroom/agent", icon: <Bot className="w-[18px] h-[18px]" /> },
-              ]
-          ).map((item) => {
+        <div className="grid grid-cols-5 h-14">
+          {[
+            { id: "sitroom_map", label: "Map", hash: "#/sitroom/map", icon: <Globe2 className="w-[18px] h-[18px]" /> },
+            { id: "sitroom_desk", label: "Desk", hash: "#/sitroom/desk", icon: <Radar className="w-[18px] h-[18px]" /> },
+            { id: "sitroom_theaters", label: "Theaters", hash: "#/sitroom/theaters", icon: <Crosshair className="w-[18px] h-[18px]" /> },
+            { id: "sitroom_news", label: "OSINT", hash: "#/sitroom/news", icon: <Newspaper className="w-[18px] h-[18px]" /> },
+            { id: "sitroom_agent", label: "Whisper", hash: "#/sitroom/agent", icon: <Bot className="w-[18px] h-[18px]" /> },
+          ].map((item) => {
             const active = isNavActive(item.id);
             return (
               <button
@@ -818,18 +662,12 @@ export function BriefcaseStandaloneApp() {
         open={shortcutsOpen}
         onClose={() => setShortcutsOpen(false)}
       />
-      <BriefcaseAboutModal
-        open={aboutOpen}
-        onClose={() => setAboutOpen(false)}
+      <MetisGlobalWidget
+        activeAppId="sitroom"
+        activeTab={route.tab}
+        hash={hash}
+        onNavigateHash={handleNavigateHash}
       />
-      {!isPublicIntelBriefs && (
-        <MetisGlobalWidget
-          activeAppId="sitroom"
-          activeTab={route.tab}
-          hash={hash}
-          onNavigateHash={handleNavigateHash}
-        />
-      )}
       <SurfaceZoomHud {...zoomState} />
     </div>
   );
