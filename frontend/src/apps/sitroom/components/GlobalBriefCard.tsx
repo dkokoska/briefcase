@@ -13,6 +13,7 @@ import {
   RotateCcw,
   ShieldCheck,
 } from "lucide-react";
+import { IS_DEMO_MODE } from "../../../demo/isDemo";
 import { THEATER_LABELS, alertBadgeStyle, formatRelativeTime } from "../api";
 import type { GlobalBriefResponse, PortfolioExposureItem } from "../types";
 
@@ -189,11 +190,13 @@ export const GlobalBriefCard: React.FC<Props> = ({
             {brief ? (
               <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
                 <span>
-                  {latestUpdate
-                    ? `Baseline ${formatRelativeTime(brief.generated_at)} · +${updates.length} update${updates.length > 1 ? "s" : ""} · Last ${formatRelativeTime(liveTime)}`
-                    : `Generated ${formatRelativeTime(brief.generated_at)} · ${brief.model}`}
+                  {IS_DEMO_MODE
+                    ? `Published ${formatRelativeTime(brief.generated_at)}`
+                    : latestUpdate
+                      ? `Baseline ${formatRelativeTime(brief.generated_at)} · +${updates.length} update${updates.length > 1 ? "s" : ""} · Last ${formatRelativeTime(liveTime)}`
+                      : `Generated ${formatRelativeTime(brief.generated_at)} · ${brief.model}`}
                 </span>
-                {hasNewerIntel && (
+                {!IS_DEMO_MODE && hasNewerIntel && (
                   <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[10px] font-medium">
                     Newer intel available
                   </span>
@@ -229,58 +232,62 @@ export const GlobalBriefCard: React.FC<Props> = ({
               </button>
             </>
           )}
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => setLocalOnly((v) => !v)}
-            title={
-              localOnly
-                ? "Using Local Gemma 4 GPU — click to switch to Gemini Cloud"
-                : "Using Gemini Cloud — click to switch to Local Gemma 4 GPU"
-            }
-            className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[11px] font-medium transition disabled:opacity-50 ${
-              localOnly
-                ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
-                : "bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800"
-            }`}
-          >
-            {localOnly ? <Cpu className="w-3 h-3" /> : <Cloud className="w-3 h-3 text-cyan-400" />}
-            <span>{localOnly ? "Local" : "Cloud"}</span>
-          </button>
-          {brief && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => onUpdate(localOnly)}
-              title="Append an intraday delta check-in while keeping the Morning PDB baseline"
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-200 text-xs font-semibold disabled:opacity-50 transition"
-            >
-              <Plus className={`w-3.5 h-3.5 ${updating ? "animate-spin" : ""}`} />
-              {updating ? "Checking In..." : "Check-In"}
-            </button>
+          {!IS_DEMO_MODE && (
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setLocalOnly((v) => !v)}
+                title={
+                  localOnly
+                    ? "Using Local Gemma 4 GPU — click to switch to Gemini Cloud"
+                    : "Using Gemini Cloud — click to switch to Local Gemma 4 GPU"
+                }
+                className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[11px] font-medium transition disabled:opacity-50 ${
+                  localOnly
+                    ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
+                    : "bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800"
+                }`}
+              >
+                {localOnly ? <Cpu className="w-3 h-3" /> : <Cloud className="w-3 h-3 text-cyan-400" />}
+                <span>{localOnly ? "Local" : "Cloud"}</span>
+              </button>
+              {brief && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onUpdate(localOnly)}
+                  title="Append an intraday delta check-in while keeping the Morning PDB baseline"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-200 text-xs font-semibold disabled:opacity-50 transition"
+                >
+                  <Plus className={`w-3.5 h-3.5 ${updating ? "animate-spin" : ""}`} />
+                  {updating ? "Checking In..." : "Check-In"}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onGenerate(Boolean(brief), localOnly)}
+                title={
+                  brief
+                    ? "Reset & rebuild Morning PDB baseline from scratch (clears today's check-ins)"
+                    : "Generate Global Morning Brief"
+                }
+                className={
+                  brief
+                    ? "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-amber-500/15 border border-slate-700 hover:border-amber-500/40 text-slate-400 hover:text-amber-200 text-[11px] font-medium disabled:opacity-50 transition"
+                    : "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-xs font-semibold disabled:opacity-50 transition"
+                }
+              >
+                {brief ? (
+                  <RotateCcw className={`w-3 h-3 ${loading ? "animate-spin" : ""}`} />
+                ) : (
+                  <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+                )}
+                {loading ? (brief ? "Rebuilding..." : "Synthesizing PDB...") : brief ? "Reset Baseline" : "Generate Morning Brief"}
+              </button>
+            </>
           )}
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onGenerate(Boolean(brief), localOnly)}
-            title={
-              brief
-                ? "Reset & rebuild Morning PDB baseline from scratch (clears today's check-ins)"
-                : "Generate Global Morning Brief"
-            }
-            className={
-              brief
-                ? "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-amber-500/15 border border-slate-700 hover:border-amber-500/40 text-slate-400 hover:text-amber-200 text-[11px] font-medium disabled:opacity-50 transition"
-                : "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-xs font-semibold disabled:opacity-50 transition"
-            }
-          >
-            {brief ? (
-              <RotateCcw className={`w-3 h-3 ${loading ? "animate-spin" : ""}`} />
-            ) : (
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-            )}
-            {loading ? (brief ? "Rebuilding..." : "Synthesizing PDB...") : brief ? "Reset Baseline" : "Generate Morning Brief"}
-          </button>
         </div>
       </div>
 
@@ -293,11 +300,13 @@ export const GlobalBriefCard: React.FC<Props> = ({
 
       {!brief ? (
         <div className="text-xs text-slate-400 bg-slate-900/60 border border-slate-800 rounded-lg p-3.5">
-          {hasGeminiKey || localOnly
-            ? isStandalone
-              ? "Synthesizes active war zones, flashpoint surges, and live macro/commodity proxies into one executive brief."
-              : "Synthesizes active war zones (Iran/ME, Ukraine), flashpoint surges (Korea, Taiwan Strait, Red Sea), live market proxies, and your Alpha holdings into one executive brief."
-            : "Add your Gemini API key in System Settings (#/system) — or toggle Local GPU above — to generate the Global Morning Brief."}
+          {IS_DEMO_MODE
+            ? "Public OSINT executive brief refreshes automatically with the latest published snapshot."
+            : hasGeminiKey || localOnly
+              ? isStandalone
+                ? "Synthesizes active war zones, flashpoint surges, and live macro/commodity proxies into one executive brief."
+                : "Synthesizes active war zones (Iran/ME, Ukraine), flashpoint surges (Korea, Taiwan Strait, Red Sea), live market proxies, and your Alpha holdings into one executive brief."
+              : "Add your Gemini API key in System Settings (#/system) — or toggle Local GPU above — to generate the Global Morning Brief."}
         </div>
       ) : (
         <div className="space-y-3.5">

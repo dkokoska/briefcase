@@ -31,6 +31,7 @@ import {
   severityBadgeStyle,
   sitroomApi,
 } from "../api";
+import { IS_DEMO_MODE } from "../../../demo/isDemo";
 import { BriefcaseSettingsTab } from "../components/BriefcaseSettingsTab";
 import { ConvergenceAlertsStrip } from "../components/ConvergenceAlertsStrip";
 import { GlobalBriefCard } from "../components/GlobalBriefCard";
@@ -312,11 +313,15 @@ export const FlashpointsPage: React.FC<Props> = ({
               </span>
             ),
           },
-          {
-            id: "settings",
-            label: "Settings",
-            icon: <Settings className="w-3.5 h-3.5" />,
-          },
+          ...(IS_DEMO_MODE
+            ? []
+            : [
+                {
+                  id: "settings",
+                  label: "Settings",
+                  icon: <Settings className="w-3.5 h-3.5" />,
+                },
+              ]),
         ]}
         rightSlot={
           fabAlerts.length > 0 || criticalOutages.length > 0 || swKpMax >= 6 ? (
@@ -642,15 +647,17 @@ export const FlashpointsPage: React.FC<Props> = ({
                           ))}
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        disabled={customBusy !== null}
-                        onClick={() => void handleTrackEmerging(cand)}
-                        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold disabled:opacity-50"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        Track as Theater
-                      </button>
+                      {!IS_DEMO_MODE && (
+                        <button
+                          type="button"
+                          disabled={customBusy !== null}
+                          onClick={() => void handleTrackEmerging(cand)}
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold disabled:opacity-50"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          Track as Theater
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -1092,7 +1099,7 @@ export const FlashpointsPage: React.FC<Props> = ({
         </div>
       )}
 
-      {activeTab === "settings" && (
+      {!IS_DEMO_MODE && activeTab === "settings" && (
         <div className="relative isolate z-0">
           <BriefcaseSettingsTab
             refresh={refresh}

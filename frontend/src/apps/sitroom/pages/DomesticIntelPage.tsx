@@ -48,6 +48,7 @@ import type {
   LocalAuthorityLink,
   LocalSafetyWatchResponse,
 } from "../types";
+import { IS_DEMO_MODE } from "../../../demo/isDemo";
 import type { SitRoomRefreshHandle } from "../useSitRoomRefresh";
 
 interface Props {
@@ -144,8 +145,8 @@ export const DomesticIntelPage: React.FC<Props> = ({ onLocateOnMap, onNavigateHa
       try {
         const [ov, ac, lw] = await Promise.all([
           sitroomApi.getDomesticOverview(windowSpan, force),
-          sitroomApi.getAcledConfig().catch(() => null),
-          sitroomApi.getLocalSafetyWatch(force).catch(() => null),
+          IS_DEMO_MODE ? Promise.resolve(null) : sitroomApi.getAcledConfig().catch(() => null),
+          IS_DEMO_MODE ? Promise.resolve(null) : sitroomApi.getLocalSafetyWatch(force).catch(() => null),
         ]);
         if (myReq !== reqIdRef.current) return;
         setOverview(ov);
@@ -428,17 +429,21 @@ export const DomesticIntelPage: React.FC<Props> = ({ onLocateOnMap, onNavigateHa
               </span>
             ),
           },
-          {
-            id: "local_watch",
-            label: "Local & Campus",
-            badge: (
-              <span className="px-1.5 py-0.5 rounded bg-slate-950/80 text-[10px] text-slate-300 tabular-nums">
-                {localAlertTotal}
-              </span>
-            ),
-            dotColor: localCritCount > 0 ? "rose" : undefined,
-            dotTitle: localCritCount > 0 ? `${localCritCount} critical local alert(s)` : undefined,
-          },
+          ...(IS_DEMO_MODE
+            ? []
+            : [
+                {
+                  id: "local_watch",
+                  label: "Local & Campus",
+                  badge: (
+                    <span className="px-1.5 py-0.5 rounded bg-slate-950/80 text-[10px] text-slate-300 tabular-nums">
+                      {localAlertTotal}
+                    </span>
+                  ),
+                  dotColor: localCritCount > 0 ? ("rose" as const) : undefined,
+                  dotTitle: localCritCount > 0 ? `${localCritCount} critical local alert(s)` : undefined,
+                },
+              ]),
         ]}
         rightSlot={
           <div className="flex items-center gap-1">
@@ -513,7 +518,7 @@ export const DomesticIntelPage: React.FC<Props> = ({ onLocateOnMap, onNavigateHa
       )}
 
       {/* SECTION 4: LOCAL & CAMPUS BREAKING SAFETY WATCH */}
-      {section === "local_watch" && (
+      {!IS_DEMO_MODE && section === "local_watch" && (
       <div
         className={`rounded-xl border p-4 space-y-3 ${
           (localWatch?.active_critical_count ?? 0) > 0

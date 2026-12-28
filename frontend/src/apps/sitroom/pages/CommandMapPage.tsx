@@ -309,22 +309,28 @@ export const CommandMapPage: React.FC<Props> = ({
         Corridors
       </button>
 
-      <button
-        type="button"
-        onClick={() => setShowAcled((v) => !v)}
-        title="Toggle ACLED Weekly Admin-1 hotspots layer (configure in Situation Desk → Settings)"
-        className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border transition ${
-          showAcled
-            ? "bg-purple-500/20 border-purple-500/40 text-purple-200"
-            : "bg-transparent border-transparent text-slate-400 hover:text-slate-200"
-        }`}
-      >
-        <Database className="w-3 h-3" />
-        <span>ACLED</span>
-        {(acledData?.points.length ?? 0) > 0 && (
-          <span className="text-[10px] opacity-80 tabular-nums">({acledData?.points.length})</span>
-        )}
-      </button>
+      {(!IS_DEMO_MODE || (acledData?.points.length ?? 0) > 0) && (
+        <button
+          type="button"
+          onClick={() => setShowAcled((v) => !v)}
+          title={
+            IS_DEMO_MODE
+              ? "Toggle ACLED Weekly Admin-1 hotspots layer"
+              : "Toggle ACLED Weekly Admin-1 hotspots layer (configure in Situation Desk → Settings)"
+          }
+          className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border transition ${
+            showAcled
+              ? "bg-purple-500/20 border-purple-500/40 text-purple-200"
+              : "bg-transparent border-transparent text-slate-400 hover:text-slate-200"
+          }`}
+        >
+          <Database className="w-3 h-3" />
+          <span>ACLED</span>
+          {(acledData?.points.length ?? 0) > 0 && (
+            <span className="text-[10px] opacity-80 tabular-nums">({acledData?.points.length})</span>
+          )}
+        </button>
+      )}
 
       <button
         type="button"
